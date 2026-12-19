@@ -8,11 +8,13 @@ const DRAG_THRESHOLD := 18.0
 
 var encounter: EncounterConfig
 var combat: Combat
+var companions: Array[Companion]
 var _selected_spell := 0
 var _feedback := ""
 var frames: Array[Button] = []
 var bars: Array[ProgressBar] = []
-var spell_buttons: Array[Button] = []
+var spell_buttons: Array[SpellButton] = []
+var hp_labels: Array[Label] = []
 var boss_bar: ProgressBar
 var cast_bar: ProgressBar
 var cast_label: Label
@@ -27,104 +29,158 @@ var _pause_button: Button
 var _pause_overlay: ColorRect
 
 func _ready() -> void:
- var scene_root := GameUI.screen(self)
+ var scene_root := GameUI.screen(self, true, 0.9)
  var header := HBoxContainer.new()
  scene_root.add_child(header)
- var title := GameUI.label(encounter.encounter_name.to_upper(), 24)
+ var title := GameUI.heading(encounter.encounter_name, 32)
+ title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
  title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  header.add_child(title)
  _pause_button = GameUI.button("Pause", _pause)
+ _pause_button.custom_minimum_size.x = 104
  header.add_child(_pause_button)
+
  var columns := HBoxContainer.new()
- columns.add_theme_constant_override("separation", 14)
+ columns.add_theme_constant_override("separation", 13)
  columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
  scene_root.add_child(columns)
-
- # Party targets sit under the left thumb in a two-by-two grid.
- var party_grid := GridContainer.new()
- party_grid.columns = 2
- party_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- party_grid.size_flags_stretch_ratio = 1.15
- party_grid.add_theme_constant_override("h_separation", 10)
- party_grid.add_theme_constant_override("v_separation", 10)
- columns.add_child(party_grid)
- for i in range(combat.party.size()):
-  var frame := Button.new()
-  frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-  frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-  frame.custom_minimum_size = Vector2(150, 100)
-  GameUI.tint_button(frame, Color("254f4a"))
-  frame.pressed.connect(_select_target.bind(i))
-  party_grid.add_child(frame)
-  var box := VBoxContainer.new()
-  box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-  box.alignment = BoxContainer.ALIGNMENT_CENTER
-  box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  frame.add_child(box)
-  var name_label := GameUI.label(combat.party[i].display_name, 18)
-  name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  box.add_child(name_label)
-  var bar := GameUI.progress(combat.party[i].max_hp)
-  GameUI.color_bar(bar, Color("53ba80"))
-  bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  box.add_child(bar)
-  var hint := GameUI.label("Tap to heal", 14)
-  hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  box.add_child(hint)
-  frames.append(frame)
-  bars.append(bar)
-
- var center := VBoxContainer.new()
- center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- center.size_flags_stretch_ratio = 1.0
- center.add_theme_constant_override("separation", 10)
- columns.add_child(center)
- center.add_child(GameUI.label(encounter.boss_name.to_upper(), 18))
- boss_bar = GameUI.progress(encounter.boss_health)
- GameUI.color_bar(boss_bar, Color("d46769"))
- center.add_child(boss_bar)
- battlefield = preload("res://scripts/battlefield.gd").new()
- battlefield.size_flags_vertical = Control.SIZE_EXPAND_FILL
- battlefield.custom_minimum_size.y = 145
- battlefield.mouse_filter = Control.MOUSE_FILTER_IGNORE
- center.add_child(battlefield)
- mana_label = GameUI.label("Mana", 16)
- center.add_child(mana_label)
- mana_bar = GameUI.progress(Combat.MAX_MANA)
- GameUI.color_bar(mana_bar, Color("539bdd"))
- center.add_child(mana_bar)
- cast_label = GameUI.label("Tap a party member to heal", 16)
- cast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- cast_label.custom_minimum_size.y = 42
- center.add_child(cast_label)
- cast_bar = GameUI.progress(1.0)
- GameUI.color_bar(cast_bar, Color("e8b75b"))
- cast_bar.value = 0
- center.add_child(cast_bar)
-
- # Spell choices sit beneath the right thumb.
- var spells_column := VBoxContainer.new()
- spells_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- spells_column.size_flags_stretch_ratio = 0.9
- spells_column.add_theme_constant_override("separation", 10)
- columns.add_child(spells_column)
- for i in range(Combat.SPELLS.size()):
-  var spell: Dictionary = Combat.SPELLS[i]
-  var spell_button := Button.new()
-  spell_button.text = "%s\n%d mana · %.1fs" % [spell.name, spell.cost, spell.time]
-  spell_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-  spell_button.custom_minimum_size = Vector2(210, 75)
-  spell_button.add_theme_font_size_override("font_size", 18)
-  var spell_colors := [Color("4d6f9c"), Color("9c6657"), Color("80639b")]
-  GameUI.tint_button(spell_button, spell_colors[i])
-  spell_button.pressed.connect(_choose_spell.bind(i))
-  spells_column.add_child(spell_button)
-  spell_buttons.append(spell_button)
+ _build_party_panel(columns)
+ _build_stage(columns)
+ _build_spell_panel(columns)
  drag_feedback = preload("res://scripts/drag_feedback.gd").new()
  drag_feedback.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  drag_feedback.mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_child(drag_feedback)
  _update_display()
+
+func _build_party_panel(columns: HBoxContainer) -> void:
+ var panel := GameUI.panel(Color("173b44"), Color("3b7072"), 11)
+ columns.add_child(panel)
+ var content := VBoxContainer.new()
+ content.add_theme_constant_override("separation", 12)
+ panel.add_child(content)
+ content.add_child(GameUI.heading("Party", 21))
+ var grid := GridContainer.new()
+ grid.columns = 2
+ grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ grid.add_theme_constant_override("h_separation", 8)
+ grid.add_theme_constant_override("v_separation", 8)
+ content.add_child(grid)
+
+ for i in range(combat.party.size()):
+  var member := combat.party[i]
+  var identity := member.display_name.split(" · ", true, 1)
+  var role := identity[1] if identity.size() == 2 else "Damage"
+  var accent := GameUI.GREEN if role == "Healer" else (Color("79dcdd") if role == "Tank" else Color("ffc575"))
+  var frame := Button.new()
+  frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+  frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+  frame.custom_minimum_size = Vector2(139, 103)
+  GameUI.tint_button(frame, Color("244f56"), accent.darkened(0.35))
+  frame.pressed.connect(_select_target.bind(i))
+  frame.tooltip_text = member.display_name
+  grid.add_child(frame)
+  frames.append(frame)
+
+  var info := VBoxContainer.new()
+  info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  info.offset_left = 9
+  info.offset_right = -9
+  info.alignment = BoxContainer.ALIGNMENT_CENTER
+  info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+  frame.add_child(info)
+  var badge := GameUI.panel(Color("173b44"), accent, 3)
+  badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+  badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+  badge.custom_minimum_size = Vector2(63, 63)
+  info.add_child(badge)
+  if i > 0 and companions[i - 1].portrait != null:
+   var portrait := TextureRect.new()
+   portrait.texture = companions[i - 1].portrait
+   portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+   portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+   portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+   badge.add_child(portrait)
+  else:
+   var mark := GameUI.heading("✚" if i == 0 else "◆", 32)
+   mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+   mark.add_theme_color_override("font_color", accent)
+   mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+   badge.add_child(mark)
+  var name_label := GameUI.heading(identity[0], 21)
+  name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+  var role_label := GameUI.label(role.to_upper(), 12)
+  role_label.add_theme_color_override("font_color", accent)
+  var bar := GameUI.progress(member.max_hp)
+  GameUI.color_bar(bar, accent)
+  var health := GameUI.label("", 13)
+  for control in [name_label, role_label, bar, health]:
+   control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+   info.add_child(control)
+  bars.append(bar)
+  hp_labels.append(health)
+
+func _build_stage(columns: HBoxContainer) -> void:
+ var panel := GameUI.panel(Color("163840"), Color("5e9d8e"), 10)
+ panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ columns.add_child(panel)
+ var center := VBoxContainer.new()
+ center.add_theme_constant_override("separation", 6)
+ panel.add_child(center)
+ var banner := HBoxContainer.new()
+ banner.add_theme_constant_override("separation", 14)
+ center.add_child(banner)
+ var boss_name := GameUI.heading(encounter.boss_name, 21)
+ banner.add_child(boss_name)
+ boss_bar = GameUI.progress(encounter.boss_health)
+ boss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ boss_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ GameUI.color_bar(boss_bar, GameUI.CORAL)
+ banner.add_child(boss_bar)
+
+ battlefield = preload("res://scripts/battlefield.gd").new()
+ battlefield.combat = combat
+ battlefield.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ battlefield.custom_minimum_size.y = 175
+ battlefield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ center.add_child(battlefield)
+
+ var mana_row := HBoxContainer.new()
+ mana_row.add_theme_constant_override("separation", 12)
+ center.add_child(mana_row)
+ mana_label = GameUI.label("Mana", 15)
+ mana_label.custom_minimum_size.x = 125
+ mana_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+ mana_row.add_child(mana_label)
+ mana_bar = GameUI.progress(Combat.MAX_MANA)
+ mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ GameUI.color_bar(mana_bar, Color("66cfee"))
+ mana_row.add_child(mana_bar)
+
+ cast_label = GameUI.label("", 15)
+ cast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ cast_label.custom_minimum_size.y = 39
+ center.add_child(cast_label)
+ cast_bar = GameUI.progress(1.0)
+ cast_bar.custom_minimum_size.y = 9
+ GameUI.color_bar(cast_bar, GameUI.GOLD)
+ cast_bar.value = 0
+ center.add_child(cast_bar)
+
+func _build_spell_panel(columns: HBoxContainer) -> void:
+ var rail := GameUI.panel(Color("183741"), Color("53787b"), 11)
+ columns.add_child(rail)
+ var stack := VBoxContainer.new()
+ stack.alignment = BoxContainer.ALIGNMENT_CENTER
+ stack.add_theme_constant_override("separation", 13)
+ rail.add_child(stack)
+ stack.add_child(GameUI.heading("Spells", 20))
+ for i in range(Combat.SPELLS.size()):
+  var spell_button := SpellButton.new(i, Combat.SPELLS[i])
+  spell_button.pressed.connect(_choose_spell.bind(i))
+  stack.add_child(spell_button)
+  spell_buttons.append(spell_button)
 
 func _input(event: InputEvent) -> void:
  if _pause_overlay != null or combat.outcome != Combat.Outcome.ACTIVE:
@@ -211,7 +267,7 @@ func _pause() -> void:
  box.offset_bottom = 110
  box.add_theme_constant_override("separation", 12)
  _pause_overlay.add_child(box)
- box.add_child(GameUI.label("PAUSED", 32))
+ box.add_child(GameUI.heading("Paused", 36))
  var resume := GameUI.button("Resume", _resume)
  box.add_child(resume)
  box.add_child(GameUI.button("Back to level select", func(): left.emit()))
@@ -241,6 +297,7 @@ func _update_display() -> void:
  for i in range(combat.party.size()):
   var member := combat.party[i]
   bars[i].value = member.hp
+  hp_labels[i].text = "%d / %d HP" % [ceili(member.hp), ceili(member.max_hp)]
   if member.impact_until > combat.time:
    frames[i].modulate = Color("ff8181")
   elif member.heal_until > combat.time:
@@ -250,7 +307,7 @@ func _update_display() -> void:
  mana_bar.value = combat.mana
  mana_label.text = "Mana %d / %d" % [int(combat.mana), int(Combat.MAX_MANA)]
  for i in range(spell_buttons.size()):
-  spell_buttons[i].modulate = Color("fff0a8") if i == _selected_spell else Color(0.78, 0.78, 0.78)
+  spell_buttons[i].set_selected(i == _selected_spell)
  if combat.casting_spell >= 0:
   var spell: Dictionary = Combat.SPELLS[combat.casting_spell]
   cast_bar.max_value = spell.time
@@ -264,6 +321,6 @@ func _update_display() -> void:
   if not _feedback.is_empty():
    cast_label.text = _feedback
   elif Combat.SPELLS[_selected_spell].group:
-   cast_label.text = "Tap a party member or Group Heal to cast"
+   cast_label.text = "Tap the selected spell or a party member to cast again"
   else:
    cast_label.text = "Tap a party member to heal"

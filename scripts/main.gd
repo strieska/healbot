@@ -23,21 +23,35 @@ func _mount(screen: Control) -> void:
  screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  add_child(screen)
 
-func _new_screen() -> VBoxContainer:
+func _new_screen(shade := 0.78) -> VBoxContainer:
  var screen := Control.new()
  _mount(screen)
- return GameUI.screen(screen)
+ return GameUI.screen(screen, true, shade)
 
 func _show_menu() -> void:
- var root := _new_screen()
+ var root := _new_screen(0.08)
  root.add_spacer(false)
- var title := GameUI.label("HEALBOT", 52)
- title.add_theme_color_override("font_color", Color("f4cd7b"))
- root.add_child(title)
- root.add_child(GameUI.label("Keep your party alive.", 22))
- root.add_child(GameUI.button("Encounters", _show_levels))
- root.add_child(GameUI.button("Party", _open_party))
- root.add_child(GameUI.button("Exit", func(): get_tree().quit()))
+ var menu := GameUI.panel(Color("122f37eb"), Color("f9bb70"), 23)
+ menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+ menu.custom_minimum_size.x = 322
+ root.add_child(menu)
+ var stack := VBoxContainer.new()
+ stack.add_theme_constant_override("separation", 12)
+ menu.add_child(stack)
+ var title := GameUI.heading("HEALBOT", 59)
+ title.add_theme_color_override("font_color", GameUI.GOLD)
+ stack.add_child(title)
+ var tag := GameUI.label("Keep your party alive.", 17)
+ tag.add_theme_color_override("font_color", Color("a9ddd3"))
+ stack.add_child(tag)
+ var encounters := GameUI.button("Encounters", _show_levels)
+ encounters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ GameUI.tint_button(encounters, Color("267b61"), Color("b0dfa0"))
+ stack.add_child(encounters)
+ var party_button := GameUI.button("Party", _open_party)
+ party_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ stack.add_child(party_button)
+ stack.add_child(GameUI.button("Exit", func(): get_tree().quit()))
  root.add_spacer(false)
 
 func _open_party() -> void:
@@ -49,11 +63,17 @@ func _open_party() -> void:
 
 func _show_levels() -> void:
  var root := _new_screen()
- var title := GameUI.label("SELECT ENCOUNTER", 34)
+ var title := GameUI.heading("Select Encounter")
  title.add_theme_color_override("font_color", Color("f4cd7b"))
  root.add_child(title)
  root.add_spacer(false)
- root.add_child(GameUI.button(ENCOUNTER.encounter_name, _start_encounter))
+ var card := GameUI.panel(Color("163b40"), GameUI.GOLD, 18)
+ card.custom_minimum_size.x = 334
+ card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+ var encounter_button := GameUI.button(ENCOUNTER.encounter_name, _start_encounter)
+ encounter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ card.add_child(encounter_button)
+ root.add_child(card)
  root.add_spacer(false)
  root.add_child(GameUI.button("Back", _show_menu))
 
@@ -64,7 +84,8 @@ func _start_encounter() -> void:
   return
  var screen := FightScreen.new()
  screen.encounter = ENCOUNTER
- screen.combat = Combat.new(ENCOUNTER, ROSTER.resolve(_selection.confirmed_ids()))
+ screen.companions = ROSTER.resolve(_selection.confirmed_ids())
+ screen.combat = Combat.new(ENCOUNTER, screen.companions)
  screen.finished.connect(_show_result)
  screen.left.connect(_show_levels)
  _mount(screen)
@@ -72,7 +93,7 @@ func _start_encounter() -> void:
 func _show_result(won: bool) -> void:
  var root := _new_screen()
  root.add_spacer(false)
- var title := GameUI.label("VICTORY" if won else "DEFEAT", 48)
+ var title := GameUI.heading("Victory!" if won else "Defeat", 59)
  title.add_theme_color_override("font_color", Color("80dca0") if won else Color("f18a83"))
  root.add_child(title)
  root.add_child(GameUI.label("Your party defeated the boss!" if won else "A party member fell.", 22))

@@ -7,3 +7,4 @@ extends Resource
 @export_multiline var description: String = ""
 @export var max_hp: float = 100.0
 @export var damage_per_second: float = 3.0
+@export var portrait: Texture2D
