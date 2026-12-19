@@ -1,7 +1,9 @@
 extends Control
 
 const ROSTER: PartyRoster = preload("res://companions/roster.tres")
-const ENCOUNTER: EncounterConfig = preload("res://encounters/training_ground.tres")
+var _encounter: EncounterConfig = EncounterCatalog.ALL[0]
+var _encounter_scroll := 0
+var _encounter_index := -1
 const PARTY_SCREEN := preload("res://scenes/party_screen.tscn")
 
 var _selection: PartySelection
@@ -60,33 +62,31 @@ func _open_party() -> void:
 
 func _show_levels() -> void:
  var root := _new_screen()
- var title := GameUI.heading("Select Encounter")
- title.add_theme_color_override("font_color", Color("f4cd7b"))
+ var title := GameUI.heading("Journey Map")
+ title.add_theme_color_override("font_color", GameUI.GOLD)
  root.add_child(title)
- root.add_spacer(false)
- var card := GameUI.panel(Color("163b40"), GameUI.GOLD, 18)
- card.custom_minimum_size.x = 334
- card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
- var encounter_info := VBoxContainer.new()
- encounter_info.add_theme_constant_override("separation", 10)
- card.add_child(encounter_info)
- encounter_info.add_child(GameUI.button(ENCOUNTER.encounter_name, _start_encounter, MenuButtonTrim.Icon.ENCOUNTER))
- var affinity := ElementBadge.affinity_badge(ENCOUNTER.boss_affinity)
- affinity.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
- encounter_info.add_child(affinity)
- root.add_child(card)
- root.add_spacer(false)
+ var map := EncounterMap.new()
+ map.selected_index = _encounter_index
+ map.encounter_selected.connect(_select_encounter)
+ root.add_child(map)
+ map.set_deferred("scroll_horizontal", _encounter_scroll)
+ map.get_h_scroll_bar().value_changed.connect(func(value: float): _encounter_scroll = int(value))
  root.add_child(GameUI.button("Back", _show_menu, MenuButtonTrim.Icon.BACK))
 
+func _select_encounter(index: int) -> void:
+ _encounter_index = index
+ _encounter = EncounterCatalog.ALL[index]
+ _start_encounter()
+
 func _start_encounter() -> void:
- var errors := ENCOUNTER.validate()
+ var errors := _encounter.validate()
  if not errors.is_empty():
   _show_errors("Invalid encounter configuration", errors, _show_levels)
   return
  var screen := FightScreen.new()
- screen.encounter = ENCOUNTER
+ screen.encounter = _encounter
  screen.companions = ROSTER.resolve(_selection.confirmed_ids())
- screen.combat = Combat.new(ENCOUNTER, screen.companions)
+ screen.combat = Combat.new(_encounter, screen.companions)
  screen.finished.connect(_show_result)
  screen.left.connect(_show_levels)
  _mount(screen)

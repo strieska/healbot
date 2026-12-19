@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EncounterConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter_config.gd" id="1_config"]
+[ext_resource type="Script" path="res://scripts/encounter_ability.gd" id="2_ability"]
+
+[sub_resource type="Resource" id="ability_0"]
+script = ExtResource("2_ability")
+ability_name = "Radiant Surge"
+damage = 26.16
+damage_type = 1
+spell_element = 4
+target = 4
+first_use = 6.0
+interval = 9.700
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_1"]
+script = ExtResource("2_ability")
+ability_name = "Crushing Strike"
+damage = 43.68
+damage_type = 0
+spell_element = 0
+target = 3
+first_use = 11.0
+interval = 11.760
+cast_time = 2.5
+
+[resource]
+script = ExtResource("1_config")
+encounter_name = "Sunward Stair"
+boss_name = "Sunward Guardian"
+boss_health = 300.0
+boss_affinity = 4
+autoattack_damage = 17.16
+autoattack_interval = 1.452
+abilities = Array[ExtResource("2_ability")]([SubResource("ability_0"), SubResource("ability_1")])

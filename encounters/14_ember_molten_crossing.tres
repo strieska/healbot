@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EncounterConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter_config.gd" id="1_config"]
+[ext_resource type="Script" path="res://scripts/encounter_ability.gd" id="2_ability"]
+
+[sub_resource type="Resource" id="ability_0"]
+script = ExtResource("2_ability")
+ability_name = "Ember Surge"
+damage = 29.22
+damage_type = 1
+spell_element = 1
+target = 4
+first_use = 6.0
+interval = 9.275
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_1"]
+script = ExtResource("2_ability")
+ability_name = "Arcane Lance"
+damage = 46.06
+damage_type = 1
+spell_element = 1
+target = 3
+first_use = 11.0
+interval = 11.420
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_2"]
+script = ExtResource("2_ability")
+ability_name = "Warden's Mark"
+damage = 8.30
+damage_type = 1
+spell_element = 1
+target = 1
+first_use = 17.0
+interval = 18.000
+cast_time = 1.8
+
+[resource]
+script = ExtResource("1_config")
+encounter_name = "Molten Crossing"
+boss_name = "Molten Guardian"
+boss_health = 385.0
+boss_affinity = 1
+autoattack_damage = 20.22
+autoattack_interval = 1.384
+abilities = Array[ExtResource("2_ability")]([SubResource("ability_0"), SubResource("ability_1"), SubResource("ability_2")])
