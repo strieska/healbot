@@ -8,14 +8,16 @@ const LIGHT := Color("ffdea1")
 const BADGE := Color("173a3e")
 
 var icon: Icon
+var _icon_only: bool
 
-func _init(symbol: Icon) -> void:
+func _init(symbol: Icon, icon_only := false) -> void:
  icon = symbol
+ _icon_only = icon_only
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  resized.connect(queue_redraw)
 
 func _draw() -> void:
- var center := Vector2(28, size.y * 0.5)
+ var center := size * 0.5 if _icon_only else Vector2(28, size.y * 0.5)
  var gem := PackedVector2Array([
   center + Vector2(0, -17), center + Vector2(17, 0), center + Vector2(0, 17), center + Vector2(-17, 0),
  ])
@@ -23,6 +25,8 @@ func _draw() -> void:
  gem.append(gem[0])
  draw_polyline(gem, BRASS, 1.5, true)
  _mark(center)
+ if _icon_only:
+  return
 
  var stud := Vector2(size.x - 12, center.y)
  draw_circle(stud, 3.2, Color("83583e"), true, -1.0, true)

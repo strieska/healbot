@@ -10,13 +10,14 @@ var _selected_slot := 0
 var _slots: Array[Button] = []
 var _entries: Array[Button] = []
 var _slot_portraits: Array[TextureRect] = []
+var _slot_badges: Array[HBoxContainer] = []
 var _discard: ConfirmationDialog
 var _save_error: AcceptDialog
 
 func _ready() -> void:
  _draft = selection.confirmed_ids()
  var root := GameUI.screen(self)
- root.add_child(GameUI.heading("Manage Party"))
+ _build_header(root)
  var content := HBoxContainer.new()
  content.add_theme_constant_override("separation", 20)
  content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -24,17 +25,21 @@ func _ready() -> void:
 
  var slots := VBoxContainer.new()
  var slot_panel := GameUI.panel(Color("173d46"), Color("6eb49f"))
- slot_panel.custom_minimum_size.x = 340
+ slot_panel.custom_minimum_size.x = 376
  content.add_child(slot_panel)
  slot_panel.add_child(slots)
  slots.add_theme_constant_override("separation", 6)
- slots.add_child(GameUI.heading("Your Companions", 24))
- slots.add_child(GameUI.label("Select a slot to swap a companion.", 15))
+ var slot_title := GameUI.heading("Your Companions", 24)
+ slot_title.mouse_filter = Control.MOUSE_FILTER_PASS
+ slot_title.tooltip_text = "Select a slot, then choose a companion from the roster."
+ slots.add_child(slot_title)
  for i in range(PartyRoster.PARTY_SIZE):
-  var slot := _row(_select_slot.bind(i))
+  var slot := _row(_select_slot.bind(i), 100)
+  slot.add_theme_font_size_override("font_size", 15)
   slots.add_child(slot)
   _slots.append(slot)
   _slot_portraits.append(_add_portrait(slot))
+  _slot_badges.append(_add_badge_row(slot))
 
  var roster_column := VBoxContainer.new()
  roster_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -52,10 +57,11 @@ func _ready() -> void:
  roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  scroll.add_child(roster_list)
  for member in roster.members:
-  var entry := _row(_choose_companion.bind(member.id))
+  var entry := _row(_choose_companion.bind(member.id), 130)
   roster_list.add_child(entry)
   _entries.append(entry)
   _add_portrait(entry).texture = member.portrait
+  _show_member_badges(_add_badge_row(entry), member)
 
  var actions := HBoxContainer.new()
  actions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -82,13 +88,30 @@ func _ready() -> void:
  GameUI.decorate_menu_button(_save_error.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
  _refresh()
 
-func _row(action: Callable) -> Button:
+func _build_header(root: VBoxContainer) -> void:
+ var header := HBoxContainer.new()
+ header.add_theme_constant_override("separation", 12)
+ root.add_child(header)
+ var title := GameUI.heading("Manage Party")
+ title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+ title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ header.add_child(title)
+ var healer := GameUI.label("You · Healer · %d HP\n%s" % [
+  Combat.HEALER_MAX_HP, GameUI.attributes_summary(Combat.HEALER_ATTRIBUTES),
+ ], 15)
+ healer.mouse_filter = Control.MOUSE_FILTER_PASS
+ healer.tooltip_text = GameUI.attributes_tooltip(Combat.HEALER_ATTRIBUTES)
+ header.add_child(healer)
+ header.add_child(ElementBadge.affinity_badge(Combat.HEALER_ATTRIBUTES.affinity))
+ header.add_child(ElementBadge.healing_badge())
+
+func _row(action: Callable, height: int) -> Button:
  var row := Button.new()
  row.pressed.connect(action)
  for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
   row.add_theme_color_override(state, GameUI.CREAM)
  row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- row.custom_minimum_size.y = 68
+ row.custom_minimum_size.y = height
  row.alignment = HORIZONTAL_ALIGNMENT_LEFT
  row.clip_text = true
  row.add_theme_font_size_override("font_size", 16)
@@ -107,10 +130,34 @@ func _add_portrait(row: Button) -> TextureRect:
  row.add_child(portrait)
  return portrait
 
+func _add_badge_row(row: Button) -> HBoxContainer:
+ var badges := HBoxContainer.new()
+ badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ badges.add_theme_constant_override("separation", 7)
+ badges.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+ badges.offset_left = 74
+ badges.offset_right = -9
+ badges.offset_top = -31
+ badges.offset_bottom = -7
+ row.add_child(badges)
+ return badges
+
+func _show_member_badges(row: HBoxContainer, member: Companion) -> void:
+ for old_badge in row.get_children():
+  row.remove_child(old_badge)
+  old_badge.queue_free()
+ var affinity := ElementBadge.affinity_badge(member.attributes.affinity)
+ var attack := ElementBadge.attack_badge(member.attack_type, member.attributes.affinity)
+ for badge in [affinity, attack]:
+  badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+  row.add_child(badge)
+
 func _tint_row(row: Button, color: Color, accent: Color) -> void:
  GameUI.tint_button(row, color, accent)
  for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-  row.get_theme_stylebox(state).set_content_margin(SIDE_LEFT, 74)
+  var style := row.get_theme_stylebox(state)
+  style.set_content_margin(SIDE_LEFT, 74)
+  style.set_content_margin(SIDE_BOTTOM, 31)
 
 func _select_slot(index: int) -> void:
  _selected_slot = index
@@ -129,13 +176,21 @@ func _refresh() -> void:
   var active := i == _selected_slot
   _slot_portraits[i].texture = member.portrait
   _tint_row(_slots[i], Color("276c5b") if active else Color("254b53"), GameUI.GOLD if active else Color("508781"))
-  _slots[i].text = "%s%s · %s\n%d HP · %.1f DPS" % ["▶ " if i == _selected_slot else "", member.companion_name, member.role, member.max_hp, member.damage_per_second]
+  _slots[i].text = "%s%s · %s\n%s" % ["▶ " if i == _selected_slot else "", member.companion_name, member.role, _stats(member)]
+  _slots[i].tooltip_text = GameUI.attributes_tooltip(member.attributes)
+  _show_member_badges(_slot_badges[i], member)
  for i in range(_entries.size()):
   var member := roster.members[i]
   var in_party := _draft.has(member.id)
   var accent := Color("78d0d5") if member.role == "Tank" else Color("eeb77b")
   _tint_row(_entries[i], Color("285e56") if in_party else Color("244652"), accent.darkened(0.25))
-  _entries[i].text = "%s%s · %s · %d HP · %.1f DPS\n%s" % ["✓ " if _draft.has(member.id) else "", member.companion_name, member.role, member.max_hp, member.damage_per_second, member.description]
+  _entries[i].text = "%s%s · %s\n%s\n%s" % ["✓ " if in_party else "", member.companion_name, member.role, _stats(member), member.description]
+  _entries[i].tooltip_text = GameUI.attributes_tooltip(member.attributes)
+
+func _stats(member: Companion) -> String:
+ return "%d HP · %.2f DPS\n%s" % [
+  member.max_hp, member.attributes.boosted_output(member.damage_per_second), GameUI.attributes_summary(member.attributes),
+ ]
 
 func _confirm() -> void:
  if selection.confirm(_draft):

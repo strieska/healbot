@@ -9,8 +9,10 @@ var _screen: Control
 
 func _ready() -> void:
  var errors := ROSTER.validate()
+ for error in Combat.HEALER_ATTRIBUTES.validate():
+  errors.append("Healer: " + error)
  if not errors.is_empty():
-  _show_errors("Invalid companion roster", errors, func(): get_tree().quit(), "Exit")
+  _show_errors("Invalid party configuration", errors, func(): get_tree().quit(), "Exit")
   return
  _selection = PartySelection.new(ROSTER)
  _show_menu()
@@ -65,7 +67,13 @@ func _show_levels() -> void:
  var card := GameUI.panel(Color("163b40"), GameUI.GOLD, 18)
  card.custom_minimum_size.x = 334
  card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
- card.add_child(GameUI.button(ENCOUNTER.encounter_name, _start_encounter, MenuButtonTrim.Icon.ENCOUNTER))
+ var encounter_info := VBoxContainer.new()
+ encounter_info.add_theme_constant_override("separation", 10)
+ card.add_child(encounter_info)
+ encounter_info.add_child(GameUI.button(ENCOUNTER.encounter_name, _start_encounter, MenuButtonTrim.Icon.ENCOUNTER))
+ var affinity := ElementBadge.affinity_badge(ENCOUNTER.boss_affinity)
+ affinity.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+ encounter_info.add_child(affinity)
  root.add_child(card)
  root.add_spacer(false)
  root.add_child(GameUI.button("Back", _show_menu, MenuButtonTrim.Icon.BACK))

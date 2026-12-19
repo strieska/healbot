@@ -2,7 +2,7 @@ class_name AdventurerModel
 extends Node3D
 
 # Figures face local +Z. One unit is about half an adult character's height.
-const GOLD := Color("edb957")
+const GOLD := Color("dc9d43")
 const LINEN := Color("fff0cb")
 const LEATHER := Color("614052")
 const STEEL := Color("bad1db")
@@ -31,15 +31,15 @@ func build(member: Companion) -> void:
  var id := "" if healer else member.id
  var tank := not healer and member.role == "Tank"
  var robe := healer or id == "cleo"
- var colors: Array = [Color("2b8a62"), Color("ac4d30"), Color("f2bb93")] if healer else PALETTES.get(id, PALETTES["bryn"])
+ var colors: Array = [Color("25845e"), Color("ac4d30"), Color("e6a483")] if healer else PALETTES.get(id, PALETTES["bryn"])
  var cloth: Color = colors[0]
  var hair: Color = colors[1]
  var skin: Color = colors[2]
  var hip := 0.21 if healer else 0.23
  var shoulder := 0.27 if healer else (0.36 if tank else 0.31)
  _round_mesh = SphereMesh.new()
- _round_mesh.radial_segments = 12
- _round_mesh.rings = 8
+ _round_mesh.radial_segments = 16
+ _round_mesh.rings = 10
  _box_mesh = BoxMesh.new()
 
  _legs(hip, cloth, healer, tank)
@@ -72,6 +72,7 @@ func _legs(hip: float, cloth: Color, healer: bool, tank: bool) -> void:
   var knee := Vector3(x * 1.25, 0.58, foot.z + 0.035)
   var upper := Vector3(x, 1.13, -0.01)
   _limb(self, knee, upper, 0.106, 0.135, leggings)
+  _ellipsoid(self, knee, Vector3(0.208, 0.224, 0.205), leggings)
   _limb(self, foot + Vector3(0, 0.015, 0), knee, 0.079, 0.105, LEATHER)
   _ellipsoid(self, foot + Vector3(0, -0.035, 0.06), Vector3(0.205, 0.17, 0.34), LEATHER.darkened(0.23))
   _limb(self, knee + Vector3(0, -0.08, 0), knee + Vector3(0, 0.02, 0), 0.103, 0.109, GOLD if healer else cloth)
@@ -151,7 +152,18 @@ func _head(id: String, cloth: Color, hair: Color, skin: Color, healer: bool) -> 
  else:
   var front_lock := _ellipsoid(head, Vector3(-0.061, 2.098, 0.109), Vector3(0.215, 0.137, 0.155), hair.lightened(0.11))
   front_lock.rotation.z = 0.38
-  if healer or id == "freya":
+  if healer:
+   var braid_path: Array[Vector3] = [
+    Vector3(-0.104, 2.071, -0.104), Vector3(-0.158, 1.997, -0.087),
+    Vector3(-0.185, 1.92, -0.029), Vector3(-0.184, 1.836, 0.040),
+    Vector3(-0.179, 1.751, 0.081), Vector3(-0.166, 1.666, 0.115),
+   ]
+   for i in range(braid_path.size()):
+    var width := 0.136 - i * 0.012
+    var braid := _ellipsoid(head, braid_path[i], Vector3(width, 0.124, width), hair.lightened(0.10 if i % 2 == 0 else 0.0))
+    braid.rotation.z = 0.44 if i % 2 == 0 else -0.44
+   _gem(head, braid_path.back() - Vector3(0, 0.054, 0), Vector3(0.052, 0.049, 0.049), GOLD)
+  elif id == "freya":
    for i in range(5):
     var braid := _ellipsoid(head, Vector3(-0.10 - i * 0.018, 1.98 - i * 0.074, -0.125 + i * 0.024), Vector3(0.14 - i * 0.016, 0.135 - i * 0.01, 0.126 - i * 0.016), hair.lightened(0.09 if i % 2 == 0 else 0.0))
     braid.rotation.z = 0.43 if i % 2 == 0 else -0.43
@@ -165,12 +177,13 @@ func _arm(side: int, shoulder: float, cloth: Color, skin: Color, healer: bool, t
  arm.position = Vector3(side * shoulder * 0.93, 1.669, 0.0)
  add_child(arm)
  var elbow := Vector3(side * 0.078, -0.26, 0.028)
- var wrist := Vector3(side * 0.104, -0.45 if side == -1 else -0.365, 0.158 if side == -1 else 0.237)
+ var wrist := Vector3(side * 0.084, -0.425 if side == -1 else -0.365, 0.172 if side == -1 else 0.237)
  _limb(arm, Vector3.ZERO, elbow, 0.092, 0.064, skin if healer else cloth)
  _ellipsoid(arm, Vector3(side * 0.014, -0.032, 0), Vector3(0.184 if healer else 0.219, 0.193, 0.177), skin if healer else cloth.lightened(0.20))
  if tank:
   _ellipsoid(arm, Vector3(side * 0.035, 0.02, -0.012), Vector3(0.28, 0.19, 0.258), STEEL)
  _limb(arm, elbow, wrist, 0.071, 0.057, skin if healer else cloth.darkened(0.23))
+ _ellipsoid(arm, elbow, Vector3(0.136, 0.139, 0.136), skin if healer else cloth.darkened(0.1))
  _limb(arm, elbow.lerp(wrist, 0.28), wrist, 0.069, 0.056, GOLD.darkened(0.13) if healer else LEATHER)
  _ellipsoid(arm, wrist, Vector3(0.112, 0.131, 0.115), skin if healer else LEATHER.darkened(0.16))
  var grip := Node3D.new()

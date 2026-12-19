@@ -2,10 +2,13 @@ class_name Combat
 extends RefCounted
 
 enum Outcome { ACTIVE, VICTORY, DEFEAT }
+enum CastResult { STARTED, QUEUED, BUSY, NOT_ENOUGH_MANA, INACTIVE }
 
 const HEALER_MAX_HP := 85.0
+const HEALER_ATTRIBUTES: CombatAttributes = preload("res://companions/healer_attributes.tres")
 const MAX_MANA := 100.0
 const MANA_REGEN := 3.0
+const CAST_QUEUE_WINDOW := 0.4
 const CLOCK_EPSILON := 0.000000001
 const SPELLS := [
  {"name": "Greater Heal", "time": 2.5, "heal": 65.0, "cost": 18.0, "group": false},
@@ -17,13 +20,15 @@ class Combatant:
  var display_name: String
  var max_hp: float
  var hp: float
+ var attributes: CombatAttributes
  var impact_until := 0.0
  var heal_until := 0.0
 
- func _init(character_name: String, health: float) -> void:
+ func _init(character_name: String, health: float, base_attributes: CombatAttributes) -> void:
   display_name = character_name
   max_hp = health
   hp = health
+  attributes = base_attributes.duplicate() as CombatAttributes
 
 var party: Array[Combatant] = []
 var boss_hp: float
@@ -33,6 +38,8 @@ var outcome := Outcome.ACTIVE
 var casting_spell := -1
 var target := -1
 var cast_started_at := 0.0
+var queued_spell := -1
+var queued_target := -1
 
 var _encounter: EncounterConfig
 var _rng: RandomNumberGenerator
@@ -48,14 +55,14 @@ var _ability_ready_at: Array[float] = []
 var _active_ability := -1
 var _ability_hits_at := INF
 
-func _init(encounter: EncounterConfig, companions: Array[Companion], rng: RandomNumberGenerator = null) -> void:
+func _init(encounter: EncounterConfig, companions: Array[Companion], rng: RandomNumberGenerator = null, healer_attributes: CombatAttributes = HEALER_ATTRIBUTES) -> void:
  _encounter = encounter
  _rng = rng if rng != null else RandomNumberGenerator.new()
  boss_hp = encounter.boss_health
  _next_autoattack = encounter.autoattack_interval
  for ability in encounter.abilities:
   _ability_ready_at.append(ability.first_use)
- party.append(Combatant.new("You · Healer", HEALER_MAX_HP))
+ party.append(Combatant.new("You · Healer", HEALER_MAX_HP, healer_attributes))
  for member in companions:
   var index := party.size()
   _companions.append(index)
@@ -64,28 +71,39 @@ func _init(encounter: EncounterConfig, companions: Array[Companion], rng: Random
    _tanks.append(index)
   else:
    _non_tanks.append(index)
-  _party_damage += member.damage_per_second
-  party.append(Combatant.new(member.companion_name + " · " + member.role, member.max_hp))
+  var combatant := Combatant.new(member.companion_name + " · " + member.role, member.max_hp, member.attributes)
+  var dps := combatant.attributes.boosted_output(member.damage_per_second)
+  _party_damage += dps * Elements.multiplier(member.attack_element(), encounter.boss_affinity)
+  party.append(combatant)
 
-func try_cast(spell_index: int, party_index: int) -> bool:
+func heal_amount(spell_index: int) -> float:
+ return party[0].attributes.boosted_output(SPELLS[spell_index].heal)
+
+func try_cast(spell_index: int, party_index: int) -> CastResult:
  if outcome != Outcome.ACTIVE:
-  return false
+  return CastResult.INACTIVE
  var spell: Dictionary = SPELLS[spell_index]
  var cast_target := -1 if spell.group else party_index
- if casting_spell == spell_index and target == cast_target:
-  return true
+ if casting_spell >= 0:
+  var remaining := _heal_at - time
+  if remaining > CAST_QUEUE_WINDOW + CLOCK_EPSILON:
+   return CastResult.BUSY
+  var mana_at_handoff := minf(MAX_MANA, mana + MANA_REGEN * remaining) - float(SPELLS[casting_spell].cost)
+  if mana_at_handoff + CLOCK_EPSILON < spell.cost:
+   return CastResult.NOT_ENOUGH_MANA
+  queued_spell = spell_index
+  queued_target = cast_target
+  return CastResult.QUEUED
  if mana < spell.cost:
-  return false
+  return CastResult.NOT_ENOUGH_MANA
+ _begin_cast(spell_index, cast_target)
+ return CastResult.STARTED
+
+func _begin_cast(spell_index: int, cast_target: int) -> void:
  casting_spell = spell_index
  target = cast_target
  cast_started_at = time
- _heal_at = time + spell.time
- return true
-
-func cancel_cast() -> void:
- casting_spell = -1
- target = -1
- _heal_at = INF
+ _heal_at = time + SPELLS[spell_index].time
 
 func advance(delta: float) -> void:
  var end := time + delta
@@ -103,12 +121,12 @@ func advance(delta: float) -> void:
    _complete_heal()
   elif next == _next_autoattack:
    _next_autoattack += _encounter.autoattack_interval
-   _deal_damage(_encounter.autoattack_damage, _encounter.autoattack_target)
+   _deal_damage(_encounter.autoattack_damage, _encounter.autoattack_target, _encounter.autoattack_element())
   elif next == _ability_hits_at:
    var ability := _encounter.abilities[_active_ability]
    _active_ability = -1
    _ability_hits_at = INF
-   _deal_damage(ability.damage, ability.target)
+   _deal_damage(ability.damage, ability.target, ability.attack_element())
   elif next == ready_at:
    var ability := _encounter.abilities[ready]
    _active_ability = ready
@@ -133,19 +151,29 @@ func _next_ability() -> int:
 
 func _complete_heal() -> void:
  var spell: Dictionary = SPELLS[casting_spell]
- mana -= spell.cost
+ var amount := heal_amount(casting_spell)
+ mana = maxf(0.0, mana - spell.cost)
  if spell.group:
   for member in party:
-   _heal_member(member, spell.heal)
+   _heal_member(member, amount)
  else:
-  _heal_member(party[target], spell.heal)
- cancel_cast()
+  _heal_member(party[target], amount)
+ var next_spell := queued_spell
+ var next_target := queued_target
+ queued_spell = -1
+ queued_target = -1
+ if next_spell >= 0 and mana + CLOCK_EPSILON >= SPELLS[next_spell].cost:
+  _begin_cast(next_spell, next_target)
+ else:
+  casting_spell = -1
+  target = -1
+  _heal_at = INF
 
 func _heal_member(member: Combatant, amount: float) -> void:
  member.hp = minf(member.max_hp, member.hp + amount)
  member.heal_until = time + 0.45
 
-func _deal_damage(amount: float, target_type: EncounterAbility.Target) -> void:
+func _deal_damage(amount: float, target_type: EncounterAbility.Target, element: Elements.Affinity) -> void:
  var victims: Array[int] = []
  match target_type:
   EncounterAbility.Target.TANK:
@@ -160,7 +188,9 @@ func _deal_damage(amount: float, target_type: EncounterAbility.Target) -> void:
    victims = _everyone
  for index in victims:
   var member := party[index]
-  member.hp = maxf(0.0, member.hp - amount)
+  var adjusted := amount * Elements.multiplier(element, member.attributes.affinity)
+  var damage := member.attributes.incoming_damage(adjusted, element != Elements.Affinity.NEUTRAL)
+  member.hp = maxf(0.0, member.hp - damage)
   member.impact_until = time + 0.55
   if member.hp == 0.0:
    outcome = Outcome.DEFEAT

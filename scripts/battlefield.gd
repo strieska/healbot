@@ -34,6 +34,7 @@ func _ready() -> void:
  add_child(container)
  var viewport := SubViewport.new()
  viewport.size = Vector2i(640, 320)
+ viewport.msaa_3d = Viewport.MSAA_2X
  viewport.transparent_bg = true
  viewport.own_world_3d = true
  viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -45,7 +46,7 @@ func _ready() -> void:
 
  var positions := [
   Vector3(-2.87, 0.16, 0.87), Vector3(-1.18, 0.16, 0.60),
-  Vector3(-3.13, 0.16, -0.91), Vector3(-1.38, 0.16, -1.08),
+  Vector3(-2.13, 0.16, -1.20), Vector3(-0.38, 0.16, -1.24),
  ]
  for i in range(combat.party.size()):
   var member: Companion = companions[i - 1] if i > 0 else null
@@ -66,7 +67,7 @@ func _light_scene(world: Node3D) -> void:
  var sun := DirectionalLight3D.new()
  sun.rotation_degrees = Vector3(-48, -32, 0)
  sun.light_color = Color("ffe1ad")
- sun.light_energy = 0.70
+ sun.light_energy = 0.60
  sun.shadow_enabled = true
  sun.directional_shadow_max_distance = 26
  world.add_child(sun)

@@ -24,6 +24,15 @@ func validate() -> PackedStringArray:
    errors.append("%s must have positive, finite HP." % member.id)
   if not is_finite(member.damage_per_second) or member.damage_per_second < 0.0:
    errors.append("%s must have nonnegative, finite damage." % member.id)
+  if member.attack_type not in Elements.AttackType.values():
+   errors.append("%s has an invalid attack type." % member.id)
+  if member.attributes == null:
+   errors.append("%s is missing combat attributes." % member.id)
+  else:
+   for error in member.attributes.validate():
+    errors.append("%s: %s" % [member.id, error])
+   if member.attack_type == Elements.AttackType.MAGIC and not Elements.is_magic_element(member.attributes.affinity):
+    errors.append("%s needs an elemental affinity to use a magical attack." % member.id)
  if resolve(default_ids).size() != PARTY_SIZE:
   errors.append("Choose three distinct roster members for the default party.")
  return errors

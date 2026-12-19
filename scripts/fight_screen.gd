@@ -5,6 +5,9 @@ signal finished(won: bool)
 signal left
 
 const DRAG_THRESHOLD := 18.0
+const PARTY_EDGE := Color("51808a")
+const HEALTH_LOW := Color("e3575d")
+const HEALTH_MID := Color("f6c465")
 
 var encounter: EncounterConfig
 var combat: Combat
@@ -36,7 +39,7 @@ func _ready() -> void:
  title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
  title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  header.add_child(title)
- _pause_button = GameUI.button("Pause", _pause, MenuButtonTrim.Icon.PAUSE)
+ _pause_button = GameUI.button("Pause", _pause, MenuButtonTrim.Icon.PAUSE, true)
  header.add_child(_pause_button)
 
  var columns := HBoxContainer.new()
@@ -54,70 +57,80 @@ func _ready() -> void:
 
 func _build_party_panel(columns: HBoxContainer) -> void:
  var panel := GameUI.panel(Color("173b44"), Color("3b7072"), 11)
+ panel.custom_minimum_size.x = 342
  columns.add_child(panel)
  var content := VBoxContainer.new()
- content.add_theme_constant_override("separation", 12)
+ content.add_theme_constant_override("separation", 8)
  panel.add_child(content)
  content.add_child(GameUI.heading("Party", 21))
- var grid := GridContainer.new()
- grid.columns = 2
- grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
- grid.add_theme_constant_override("h_separation", 8)
- grid.add_theme_constant_override("v_separation", 8)
- content.add_child(grid)
-
  for i in range(combat.party.size()):
-  var member := combat.party[i]
-  var identity := member.display_name.split(" · ", true, 1)
-  var role := identity[1] if identity.size() == 2 else "Damage"
-  var accent := GameUI.GREEN if role == "Healer" else (Color("79dcdd") if role == "Tank" else Color("ffc575"))
-  var frame := Button.new()
-  frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-  frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-  frame.custom_minimum_size = Vector2(139, 103)
-  GameUI.tint_button(frame, Color("244f56"), accent.darkened(0.35))
-  frame.pressed.connect(_select_target.bind(i))
-  frame.tooltip_text = member.display_name
-  grid.add_child(frame)
-  frames.append(frame)
+  _add_party_frame(content, i)
 
-  var info := VBoxContainer.new()
-  info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-  info.offset_left = 9
-  info.offset_right = -9
-  info.alignment = BoxContainer.ALIGNMENT_CENTER
-  info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  frame.add_child(info)
-  var badge := GameUI.panel(Color("173b44"), accent, 3)
-  badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-  badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  badge.custom_minimum_size = Vector2(63, 63)
-  info.add_child(badge)
-  if i > 0 and companions[i - 1].portrait != null:
-   var portrait := TextureRect.new()
-   portrait.texture = companions[i - 1].portrait
-   portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-   portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-   portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-   badge.add_child(portrait)
-  else:
-   var mark := GameUI.heading("✚" if i == 0 else "◆", 32)
-   mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-   mark.add_theme_color_override("font_color", accent)
-   mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-   badge.add_child(mark)
-  var name_label := GameUI.heading(identity[0], 21)
-  name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-  var role_label := GameUI.label(role.to_upper(), 12)
-  role_label.add_theme_color_override("font_color", accent)
-  var bar := GameUI.progress(member.max_hp)
-  GameUI.color_bar(bar, accent)
-  var health := GameUI.label("", 13)
-  for control in [name_label, role_label, bar, health]:
-   control.mouse_filter = Control.MOUSE_FILTER_IGNORE
-   info.add_child(control)
-  bars.append(bar)
-  hp_labels.append(health)
+func _add_party_frame(panel: VBoxContainer, index: int) -> void:
+ var member := combat.party[index]
+ var identity := member.display_name.split(" · ", true, 1)
+ var role := identity[1] if identity.size() == 2 else "Damage"
+ var accent := GameUI.GREEN if index == 0 else (Color("79dcdd") if role == "Tank" else Color("ffc575"))
+ var frame := Button.new()
+ frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ frame.custom_minimum_size.y = 72
+ GameUI.tint_button(frame, Color("244f56"), PARTY_EDGE)
+ frame.pressed.connect(_select_target.bind(index))
+ var attack_name := "Healing only" if index == 0 else Elements.attack_name(companions[index - 1].attack_type, member.attributes.affinity)
+ frame.tooltip_text = "%s\n%s affinity · %s\n%s" % [
+  member.display_name, Elements.display_name(member.attributes.affinity), attack_name,
+  GameUI.attributes_tooltip(member.attributes),
+ ]
+ panel.add_child(frame)
+ frames.append(frame)
+
+ var info := VBoxContainer.new()
+ info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ info.offset_left = 10
+ info.offset_right = -10
+ info.alignment = BoxContainer.ALIGNMENT_CENTER
+ info.add_theme_constant_override("separation", 4)
+ info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ frame.add_child(info)
+
+ var heading := HBoxContainer.new()
+ heading.add_theme_constant_override("separation", 6)
+ heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ info.add_child(heading)
+ var name_label := GameUI.heading(identity[0], 19)
+ name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+ name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+ name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ heading.add_child(name_label)
+ var role_label := GameUI.label(role.to_upper(), 12)
+ role_label.add_theme_color_override("font_color", accent)
+ role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ heading.add_child(role_label)
+ var affinity := ElementBadge.affinity_badge(member.attributes.affinity, false)
+ affinity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ heading.add_child(affinity)
+ if index > 0:
+  var attack := ElementBadge.attack_badge(companions[index - 1].attack_type, member.attributes.affinity, false)
+  attack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+  heading.add_child(attack)
+
+ var bar := GameUI.progress(member.max_hp)
+ bar.step = 0.0
+ bar.custom_minimum_size.y = 26
+ bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ GameUI.color_bar(bar, GameUI.GREEN)
+ info.add_child(bar)
+ bars.append(bar)
+
+ var hp := GameUI.label("", 15)
+ hp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ hp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ hp.add_theme_color_override("font_outline_color", GameUI.INK)
+ hp.add_theme_constant_override("outline_size", 5)
+ hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ bar.add_child(hp)
+ hp_labels.append(hp)
 
 func _build_stage(columns: HBoxContainer) -> void:
  var panel := GameUI.panel(Color("163840"), Color("5e9d8e"), 10)
@@ -131,6 +144,7 @@ func _build_stage(columns: HBoxContainer) -> void:
  center.add_child(banner)
  var boss_name := GameUI.heading(encounter.boss_name, 21)
  banner.add_child(boss_name)
+ banner.add_child(ElementBadge.affinity_badge(encounter.boss_affinity, false))
  boss_bar = GameUI.progress(encounter.boss_health)
  boss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  boss_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -162,11 +176,28 @@ func _build_stage(columns: HBoxContainer) -> void:
  cast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  cast_label.custom_minimum_size.y = 39
  center.add_child(cast_label)
+ var cast_track := Control.new()
+ cast_track.custom_minimum_size.y = 8
+ cast_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ center.add_child(cast_track)
  cast_bar = GameUI.progress(1.0)
- cast_bar.custom_minimum_size.y = 9
+ cast_bar.step = 0.0
+ cast_bar.custom_minimum_size.y = 8
+ cast_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
  GameUI.color_bar(cast_bar, GameUI.GOLD)
  cast_bar.value = 0
- center.add_child(cast_bar)
+ cast_track.add_child(cast_bar)
+ cast_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+ cast_bar.offset_bottom = 8
+ cast_track.resized.connect(_size_cast_bar)
+ resized.connect(_size_cast_bar)
+ _size_cast_bar()
+
+func _size_cast_bar() -> void:
+ var available := (cast_bar.get_parent() as Control).size.x
+ var half_width := floorf(minf(available, get_viewport_rect().size.x / 3.0) * 0.5)
+ cast_bar.offset_left = -half_width
+ cast_bar.offset_right = half_width
 
 func _build_spell_panel(columns: HBoxContainer) -> void:
  var rail := GameUI.panel(Color("183741"), Color("53787b"), 11)
@@ -178,6 +209,8 @@ func _build_spell_panel(columns: HBoxContainer) -> void:
  stack.add_child(GameUI.heading("Spells", 20))
  for i in range(Combat.SPELLS.size()):
   var spell_button := SpellButton.new(i, Combat.SPELLS[i])
+  var recipient := " per party member" if Combat.SPELLS[i].group else ""
+  spell_button.tooltip_text += "\nHeals %.1f HP%s" % [combat.heal_amount(i), recipient]
   spell_button.pressed.connect(_choose_spell.bind(i))
   stack.add_child(spell_button)
   spell_buttons.append(spell_button)
@@ -230,8 +263,6 @@ func _choose_spell(index: int) -> void:
  if Combat.SPELLS[index].group:
   _request_cast(index, -1)
   return
- if combat.casting_spell != index:
-  combat.cancel_cast()
  _selected_spell = index
  _feedback = ""
  _update_display()
@@ -241,11 +272,14 @@ func _select_target(index: int) -> void:
   _request_cast(_selected_spell, index)
 
 func _request_cast(spell_index: int, party_index: int) -> void:
- if combat.try_cast(spell_index, party_index):
-  _selected_spell = spell_index
-  _feedback = ""
- else:
-  _feedback = "Not enough mana for " + Combat.SPELLS[spell_index].name
+ match combat.try_cast(spell_index, party_index):
+  Combat.CastResult.STARTED, Combat.CastResult.QUEUED:
+   _selected_spell = spell_index
+   _feedback = ""
+  Combat.CastResult.BUSY:
+   _feedback = "Queue a follow-up in the last %.1fs of a cast" % Combat.CAST_QUEUE_WINDOW
+  Combat.CastResult.NOT_ENOUGH_MANA:
+   _feedback = "Not enough mana for " + Combat.SPELLS[spell_index].name
  _update_display()
 
 func _pause() -> void:
@@ -286,24 +320,20 @@ func _resume() -> void:
 func _process(delta: float) -> void:
  if _pause_overlay != null:
   return
+ var was_casting := combat.casting_spell >= 0
+ var started_at := combat.cast_started_at
  combat.advance(delta)
  if combat.outcome != Combat.Outcome.ACTIVE:
   finished.emit(combat.outcome == Combat.Outcome.VICTORY)
   return
+ if was_casting and (combat.casting_spell < 0 or combat.cast_started_at != started_at):
+  _feedback = ""
  _update_display()
 
 func _update_display() -> void:
  boss_bar.value = combat.boss_hp
  for i in range(combat.party.size()):
-  var member := combat.party[i]
-  bars[i].value = member.hp
-  hp_labels[i].text = "%d / %d HP" % [ceili(member.hp), ceili(member.max_hp)]
-  if member.impact_until > combat.time:
-   frames[i].modulate = Color("ff8181")
-  elif member.heal_until > combat.time:
-   frames[i].modulate = Color("91ffb5")
-  else:
-   frames[i].modulate = Color("fff0a8") if i == combat.target else Color.WHITE
+  _update_party_frame(i)
  mana_bar.value = combat.mana
  mana_label.text = "Mana %d / %d" % [int(combat.mana), int(Combat.MAX_MANA)]
  for i in range(spell_buttons.size()):
@@ -314,8 +344,15 @@ func _update_display() -> void:
   cast_bar.value = combat.time - combat.cast_started_at
   var recipient := combat.party[combat.target].display_name if combat.target >= 0 else "party"
   cast_label.text = "Casting %s on %s" % [spell.name, recipient]
+  var next_status := ""
+  if combat.queued_spell >= 0:
+   var next_spell: Dictionary = Combat.SPELLS[combat.queued_spell]
+   var next_recipient := combat.party[combat.queued_target].display_name if combat.queued_target >= 0 else "party"
+   next_status = "Next: %s on %s" % [next_spell.name, next_recipient]
   if not _feedback.is_empty():
-   cast_label.text += "\n" + _feedback
+   next_status += " · " + _feedback if not next_status.is_empty() else _feedback
+  if not next_status.is_empty():
+   cast_label.text += "\n" + next_status
  else:
   cast_bar.value = 0.0
   if not _feedback.is_empty():
@@ -324,3 +361,29 @@ func _update_display() -> void:
    cast_label.text = "Tap the selected spell or a party member to cast again"
   else:
    cast_label.text = "Tap a party member to heal"
+
+
+func _update_party_frame(index: int) -> void:
+ var member := combat.party[index]
+ var bar := bars[index]
+ bar.value = member.hp
+ hp_labels[index].text = "%d / %d HP" % [ceili(member.hp), ceili(member.max_hp)]
+ var ratio := bar.ratio
+ var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
+ var health_color := HEALTH_LOW.lerp(HEALTH_MID, ratio * 2.0) if ratio < 0.5 else HEALTH_MID.lerp(GameUI.GREEN, ratio * 2.0 - 1.0)
+ if fill.bg_color != health_color:
+  fill.bg_color = health_color
+  fill.border_color = health_color.lightened(0.28)
+
+ var edge := PARTY_EDGE
+ if member.impact_until > combat.time:
+  edge = Color("ff8181")
+ elif member.heal_until > combat.time:
+  edge = Color("91ffb5")
+ elif index == combat.target:
+  edge = GameUI.GOLD
+ for state in ["normal", "hover", "pressed"]:
+  var style := frames[index].get_theme_stylebox(state) as StyleBoxFlat
+  var border := edge.lightened(0.18) if state == "hover" else edge
+  if style.border_color != border:
+   style.border_color = border
