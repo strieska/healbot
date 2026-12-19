@@ -9,7 +9,7 @@ const TEAL := Color("20776d")
 const GREEN := Color("a6e76b")
 const CORAL := Color("f47e68")
 
-static func screen(parent: Control, show_art := true, shade := 0.78) -> VBoxContainer:
+static func screen(parent: Control, show_art := true, shade := 0.78, art_texture: Texture2D = COVER) -> VBoxContainer:
  var bg := ColorRect.new()
  bg.color = INK
  bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -17,7 +17,7 @@ static func screen(parent: Control, show_art := true, shade := 0.78) -> VBoxCont
  parent.add_child(bg)
  if show_art:
   var art := TextureRect.new()
-  art.texture = COVER
+  art.texture = art_texture
   art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
   art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
   art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

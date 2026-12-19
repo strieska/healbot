@@ -4,23 +4,22 @@ extends ScrollContainer
 signal encounter_selected(index: int)
 
 const BIOMES := [
- {"label": "Coastlands", "texture": preload("res://assets/art/map_coastlands.jpg"), "encounters": EncounterCatalog.COASTLANDS},
- {"label": "Forest", "texture": preload("res://assets/art/map_forest.jpg"), "encounters": EncounterCatalog.FOREST},
- {"label": "Volcanic Lands", "texture": preload("res://assets/art/map_volcanic.jpg"), "encounters": EncounterCatalog.VOLCANIC_LANDS},
- {"label": "Shadowed Ruins", "texture": preload("res://assets/art/map_ruins.jpg"), "encounters": EncounterCatalog.SHADOWED_RUINS},
+ {"texture": preload("res://assets/art/map_coastlands.jpg"), "encounters": EncounterCatalog.COASTLANDS},
+ {"texture": preload("res://assets/art/map_forest.jpg"), "encounters": EncounterCatalog.FOREST},
+ {"texture": preload("res://assets/art/map_volcanic.jpg"), "encounters": EncounterCatalog.VOLCANIC_LANDS},
+ {"texture": preload("res://assets/art/map_ruins.jpg"), "encounters": EncounterCatalog.SHADOWED_RUINS},
 ]
 const REGION_FADE := preload("res://assets/art/map_region_fade.gdshader")
 const POINT_SPACING := 138.0
 const EDGE_BLEND := 100.0
 const ROUTE_HEIGHTS := [0.61, 0.48, 0.40, 0.50, 0.65, 0.58, 0.45, 0.51]
 const PIN_SIZE := Vector2(48, 48)
-const NAME_SIZE := Vector2(130, 40)
 
 var selected_index := -1
+var unlocked_count := 1
 var _terrain: Control
 var _trail: Control
 var _pins: Array[Button] = []
-var _names: Array[PanelContainer] = []
 var _route := Curve2D.new()
 var _panning := false
 var _pan_origin := 0.0
@@ -44,8 +43,14 @@ func _ready() -> void:
  _trail.draw.connect(_draw_dots)
  _terrain.add_child(_trail)
  for index in range(EncounterCatalog.ALL.size()):
-  _add_pin(EncounterCatalog.ALL[index], index)
+  _add_pin(index)
  _layout_route()
+ # Wait for the container to calculate its viewport and scroll range.
+ await get_tree().process_frame
+ if is_inside_tree():
+  var latest := _pins[unlocked_count - 1]
+  var center := latest.position.x + latest.size.x * 0.5
+  scroll_horizontal = roundi(center - size.x * 0.5)
 
 func _build_biomes() -> void:
  var region_start := 0.0
@@ -68,51 +73,28 @@ func _build_biomes() -> void:
   _terrain.add_child(background)
   region_start += width
 
- region_start = 0.0
- for biome in BIOMES:
-  var plaque := GameUI.panel(Color("122c35eb"), Color("d2a261"), 8)
-  plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  plaque.position = Vector2(region_start + 24.0, 16.0)
-  var name_label := GameUI.label(biome.label, 21)
-  name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  plaque.add_child(name_label)
-  _terrain.add_child(plaque)
-  region_start += biome.encounters.size() * POINT_SPACING
-
-func _add_pin(encounter: EncounterConfig, index: int) -> void:
+func _add_pin(index: int) -> void:
  var pin := Button.new()
- pin.text = str(index + 1)
+ pin.text = "1-%d" % (index + 1)
  pin.size = PIN_SIZE
  pin.custom_minimum_size = PIN_SIZE
- pin.accessibility_name = "Encounter %d. %s" % [index + 1, encounter.encounter_name]
- pin.tooltip_text = "%s\n%s · %d HP · %s affinity" % [
-  encounter.encounter_name, encounter.boss_name, encounter.boss_health,
-  Elements.display_name(encounter.boss_affinity),
- ]
- pin.add_theme_font_size_override("font_size", 18)
+ pin.accessibility_name = "Encounter " + pin.text
+ pin.disabled = index >= unlocked_count
+ if pin.disabled:
+  pin.tooltip_text = "Clear 1-%d to unlock" % index
+ pin.add_theme_font_size_override("font_size", 16)
  pin.add_theme_color_override("font_color", GameUI.CREAM)
  pin.add_theme_color_override("font_hover_color", GameUI.CREAM)
+ pin.add_theme_color_override("font_disabled_color", Color("e1e3e3"))
  var color := Color("a13d42") if index == selected_index else Color("632e36")
  pin.add_theme_stylebox_override("normal", GameUI.surface(color, GameUI.GOLD, 24, 0))
  pin.add_theme_stylebox_override("hover", GameUI.surface(Color("b8464a"), GameUI.GOLD, 24, 0))
  pin.add_theme_stylebox_override("pressed", GameUI.surface(Color("45242e"), GameUI.GOLD, 24, 0))
  pin.add_theme_stylebox_override("focus", GameUI.surface(Color.TRANSPARENT, Color.WHITE, 24, 0, false))
+ pin.add_theme_stylebox_override("disabled", GameUI.surface(Color("505458"), Color("adb1b5"), 24, 0))
  pin.pressed.connect(func(): encounter_selected.emit(index))
  _terrain.add_child(pin)
  _pins.append(pin)
-
- var nameplate := GameUI.panel(Color("112c35ee"), Color("a18568"), 3)
- nameplate.custom_minimum_size = NAME_SIZE
- nameplate.size = NAME_SIZE
- nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
- var label := GameUI.label(encounter.encounter_name, 14)
- label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- label.custom_minimum_size.x = NAME_SIZE.x - 6.0
- label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
- label.mouse_filter = Control.MOUSE_FILTER_IGNORE
- nameplate.add_child(label)
- _terrain.add_child(nameplate)
- _names.append(nameplate)
 
 func _layout_route() -> void:
  if _trail == null:
@@ -123,9 +105,9 @@ func _layout_route() -> void:
   var y: float = _terrain.size.y * ROUTE_HEIGHTS[index % ROUTE_HEIGHTS.size()]
   var point := Vector2(x, y)
   _pins[index].position = point - PIN_SIZE * 0.5
-  _names[index].position = Vector2(x - NAME_SIZE.x / 2.0, y + PIN_SIZE.y / 2.0 + 5.0)
-  var tangent := Vector2(POINT_SPACING * 0.33, 0.0)
-  _route.add_point(point, -tangent, tangent)
+  if index < unlocked_count:
+   var tangent := Vector2(POINT_SPACING * 0.33, 0.0)
+   _route.add_point(point, -tangent, tangent)
  _trail.queue_redraw()
 
 func _draw_dots() -> void:
