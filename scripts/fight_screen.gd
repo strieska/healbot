@@ -36,8 +36,7 @@ func _ready() -> void:
  title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
  title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  header.add_child(title)
- _pause_button = GameUI.button("Pause", _pause)
- _pause_button.custom_minimum_size.x = 104
+ _pause_button = GameUI.button("Pause", _pause, MenuButtonTrim.Icon.PAUSE)
  header.add_child(_pause_button)
 
  var columns := HBoxContainer.new()
@@ -140,6 +139,7 @@ func _build_stage(columns: HBoxContainer) -> void:
 
  battlefield = preload("res://scripts/battlefield.gd").new()
  battlefield.combat = combat
+ battlefield.companions = companions
  battlefield.size_flags_vertical = Control.SIZE_EXPAND_FILL
  battlefield.custom_minimum_size.y = 175
  battlefield.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -268,9 +268,9 @@ func _pause() -> void:
  box.add_theme_constant_override("separation", 12)
  _pause_overlay.add_child(box)
  box.add_child(GameUI.heading("Paused", 36))
- var resume := GameUI.button("Resume", _resume)
+ var resume := GameUI.button("Resume", _resume, MenuButtonTrim.Icon.RESUME)
  box.add_child(resume)
- box.add_child(GameUI.button("Back to level select", func(): left.emit()))
+ box.add_child(GameUI.button("Back to level select", func(): left.emit(), MenuButtonTrim.Icon.BACK))
  resume.grab_focus()
 
 func _resume() -> void:

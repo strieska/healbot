@@ -61,21 +61,32 @@ func _ready() -> void:
  actions.alignment = BoxContainer.ALIGNMENT_CENTER
  actions.add_theme_constant_override("separation", 16)
  root.add_child(actions)
- actions.add_child(GameUI.button("Confirm", _confirm))
- actions.add_child(GameUI.button("Back", _back))
+ actions.add_child(GameUI.button("Confirm", _confirm, MenuButtonTrim.Icon.CONFIRM))
+ actions.add_child(GameUI.button("Back", _back, MenuButtonTrim.Icon.BACK))
 
+ var dialog_theme := Theme.new()
+ dialog_theme.set_constant("buttons_min_width", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.x))
+ dialog_theme.set_constant("buttons_min_height", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.y))
  _discard = ConfirmationDialog.new()
+ _discard.theme = dialog_theme
  _discard.dialog_text = "Discard your unconfirmed party changes?"
  _discard.ok_button_text = "Discard"
  _discard.confirmed.connect(func(): closed.emit())
  add_child(_discard)
+ GameUI.decorate_menu_button(_discard.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
+ GameUI.decorate_menu_button(_discard.get_cancel_button(), MenuButtonTrim.Icon.BACK)
  _save_error = AcceptDialog.new()
+ _save_error.theme = dialog_theme
  _save_error.dialog_text = "Could not save your party. Please try again."
  add_child(_save_error)
+ GameUI.decorate_menu_button(_save_error.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
  _refresh()
 
 func _row(action: Callable) -> Button:
- var row := GameUI.button("", action)
+ var row := Button.new()
+ row.pressed.connect(action)
+ for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+  row.add_theme_color_override(state, GameUI.CREAM)
  row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  row.custom_minimum_size.y = 68
  row.alignment = HORIZONTAL_ALIGNMENT_LEFT

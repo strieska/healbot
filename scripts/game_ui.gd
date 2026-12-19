@@ -59,17 +59,45 @@ static func heading(text: String, size := 38) -> Label:
  title.add_theme_constant_override("shadow_offset_y", 4)
  return title
 
-static func button(text: String, action: Callable) -> Button:
+const MENU_BUTTON_SIZE := Vector2(248, 56)
+
+static func button(text: String, action: Callable, symbol: MenuButtonTrim.Icon) -> Button:
  var control := Button.new()
  control.text = text
- control.custom_minimum_size = Vector2(0, 49)
- control.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
- control.add_theme_font_size_override("font_size", 20)
- for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-  control.add_theme_color_override(state, CREAM)
- tint_button(control, TEAL)
+ decorate_menu_button(control, symbol)
  control.pressed.connect(action)
  return control
+
+static func decorate_menu_button(control: Button, symbol: MenuButtonTrim.Icon) -> void:
+ var color := Color("294c51")
+ if symbol in [MenuButtonTrim.Icon.ENCOUNTER, MenuButtonTrim.Icon.CONFIRM, MenuButtonTrim.Icon.RESUME]:
+  color = Color("30614e")
+ elif symbol == MenuButtonTrim.Icon.EXIT:
+  color = Color("604140")
+
+ control.custom_minimum_size = MENU_BUTTON_SIZE
+ control.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+ control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ control.clip_text = true
+ control.add_theme_font_size_override("font_size", 18)
+ for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+  control.add_theme_color_override(state, CREAM)
+ control.add_theme_color_override("font_disabled_color", CREAM.darkened(0.35))
+ control.add_theme_stylebox_override("normal", _menu_style(color, Color("c99159")))
+ control.add_theme_stylebox_override("hover", _menu_style(color.lightened(0.14), GOLD))
+ control.add_theme_stylebox_override("pressed", _menu_style(color.darkened(0.15), Color("dfaa69")))
+ control.add_theme_stylebox_override("focus", _menu_style(Color.TRANSPARENT, GOLD, false))
+ control.add_theme_stylebox_override("disabled", _menu_style(color.darkened(0.24), Color("836e55")))
+ var trim := MenuButtonTrim.new(symbol)
+ trim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ control.add_child(trim)
+
+static func _menu_style(color: Color, rim: Color, shadow := true) -> StyleBoxFlat:
+ var style := surface(color, rim, 10, 8, shadow)
+ style.set_border_width(SIDE_BOTTOM, 4 if shadow else 2)
+ style.set_content_margin(SIDE_LEFT, 49)
+ style.set_content_margin(SIDE_RIGHT, 19)
+ return style
 
 static func tint_button(button_control: Button, color: Color, accent := Color.TRANSPARENT) -> void:
  var border := color.lightened(0.35) if accent == Color.TRANSPARENT else accent

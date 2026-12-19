@@ -44,14 +44,9 @@ func _show_menu() -> void:
  var tag := GameUI.label("Keep your party alive.", 17)
  tag.add_theme_color_override("font_color", Color("a9ddd3"))
  stack.add_child(tag)
- var encounters := GameUI.button("Encounters", _show_levels)
- encounters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- GameUI.tint_button(encounters, Color("267b61"), Color("b0dfa0"))
- stack.add_child(encounters)
- var party_button := GameUI.button("Party", _open_party)
- party_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- stack.add_child(party_button)
- stack.add_child(GameUI.button("Exit", func(): get_tree().quit()))
+ stack.add_child(GameUI.button("Encounters", _show_levels, MenuButtonTrim.Icon.ENCOUNTER))
+ stack.add_child(GameUI.button("Party", _open_party, MenuButtonTrim.Icon.PARTY))
+ stack.add_child(GameUI.button("Exit", func(): get_tree().quit(), MenuButtonTrim.Icon.EXIT))
  root.add_spacer(false)
 
 func _open_party() -> void:
@@ -70,12 +65,10 @@ func _show_levels() -> void:
  var card := GameUI.panel(Color("163b40"), GameUI.GOLD, 18)
  card.custom_minimum_size.x = 334
  card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
- var encounter_button := GameUI.button(ENCOUNTER.encounter_name, _start_encounter)
- encounter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- card.add_child(encounter_button)
+ card.add_child(GameUI.button(ENCOUNTER.encounter_name, _start_encounter, MenuButtonTrim.Icon.ENCOUNTER))
  root.add_child(card)
  root.add_spacer(false)
- root.add_child(GameUI.button("Back", _show_menu))
+ root.add_child(GameUI.button("Back", _show_menu, MenuButtonTrim.Icon.BACK))
 
 func _start_encounter() -> void:
  var errors := ENCOUNTER.validate()
@@ -97,8 +90,8 @@ func _show_result(won: bool) -> void:
  title.add_theme_color_override("font_color", Color("80dca0") if won else Color("f18a83"))
  root.add_child(title)
  root.add_child(GameUI.label("Your party defeated the boss!" if won else "A party member fell.", 22))
- root.add_child(GameUI.button("Retry", _start_encounter))
- root.add_child(GameUI.button("Back to level select", _show_levels))
+ root.add_child(GameUI.button("Retry", _start_encounter, MenuButtonTrim.Icon.RETRY))
+ root.add_child(GameUI.button("Back to level select", _show_levels, MenuButtonTrim.Icon.BACK))
  root.add_spacer(false)
 
 func _show_errors(title: String, errors: PackedStringArray, back: Callable, back_text := "Back") -> void:
@@ -107,4 +100,5 @@ func _show_errors(title: String, errors: PackedStringArray, back: Callable, back
  for error in errors:
   root.add_child(GameUI.label(error, 18))
   push_error(error)
- root.add_child(GameUI.button(back_text, back))
+ var icon := MenuButtonTrim.Icon.EXIT if back_text == "Exit" else MenuButtonTrim.Icon.BACK
+ root.add_child(GameUI.button(back_text, back, icon))

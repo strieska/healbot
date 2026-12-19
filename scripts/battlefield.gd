@@ -2,18 +2,16 @@ extends Control
 
 class Fighter:
  var rig: Node3D
+ var adventurer: AdventurerModel
  var hand: Node3D
  var heal_ring: MeshInstance3D
  var rest_height := 0.0
 
-const PARTY_COLORS := [
- Color("56bf78"), Color("3cacc1"), Color("f5a444"), Color("a77ae6"),
-]
 const WOOD := Color("754255")
 const GOLD := Color("ffcb73")
-const SKIN := Color("f6ae7b")
 
 var combat: Combat
+var companions: Array[Companion]
 var _fighters: Array[Fighter] = []
 var _materials: Dictionary = {}
 var _elapsed := 0.0
@@ -45,11 +43,13 @@ func _ready() -> void:
  _light_scene(world)
  _create_island(world)
 
+ var positions := [
+  Vector3(-2.87, 0.16, 0.87), Vector3(-1.18, 0.16, 0.60),
+  Vector3(-3.13, 0.16, -0.91), Vector3(-1.38, 0.16, -1.08),
+ ]
  for i in range(combat.party.size()):
-  var x := -3.1 + (i % 2) * 1.57
-  var z := 0.75 if i < 2 else -0.78
-  var tank := combat.party[i].display_name.ends_with(" · Tank")
-  _create_hero(world, Vector3(x, 0.16, z), PARTY_COLORS[i], i == 0, tank)
+  var member: Companion = companions[i - 1] if i > 0 else null
+  _create_hero(world, positions[i], member)
  _create_boss(world, Vector3(2.42, 0.16, -0.12))
  _last_boss_hp = combat.boss_hp
 
@@ -168,42 +168,14 @@ func _new_fighter(parent: Node3D, at: Vector3, yaw: float, size := 1.0) -> Fight
  _fighters.append(figure)
  return figure
 
-func _create_hero(parent: Node3D, at: Vector3, color: Color, healer: bool, tank: bool) -> void:
- var figure := _new_fighter(parent, at, 0.36 if healer else 0.65)
- var body := figure.rig
- var dark := color.darkened(0.45)
- for x in [-0.17, 0.17]:
-  _ball(body, Vector3(x, 0.16, 0.08), Vector3(0.28, 0.31, 0.43), Color("403548"))
- _ball(body, Vector3(0, 0.55, 0), Vector3(0.73, 0.87, 0.49), color)
- _ball(body, Vector3(0, 0.41, 0.04), Vector3(0.70, 0.17, 0.49), dark)
- _box(body, Vector3(0, 0.42, 0.305), Vector3(0.14, 0.12, 0.055), GOLD)
- _ball(body, Vector3(0, 1.12, 0), Vector3(0.80, 0.75, 0.68), dark)
- _ball(body, Vector3(0, 1.07, 0.13), Vector3(0.62, 0.55, 0.52), SKIN)
- _ball(body, Vector3(0, 1.36, -0.03), Vector3(0.81, 0.38, 0.68), color)
- _ball(body, Vector3(0, 0.82, 0.09), Vector3(0.68, 0.22, 0.56), color.lightened(0.27))
- _face(body, 1.105, 0.377, 0.13, Color("3b3045"), 0.073)
- _ball(body, Vector3(0, 1.01, 0.388), Vector3(0.13, 0.10, 0.12), Color("ed8e6e"))
- _ball(body, Vector3(-0.37, 0.60, 0.02), Vector3(0.33, 0.39, 0.38), color.lightened(0.15))
-
- figure.hand = Node3D.new()
- figure.hand.position = Vector3(0.37, 0.62, 0.06)
- body.add_child(figure.hand)
- _ball(figure.hand, Vector3(0.02, -0.10, 0.04), Vector3(0.30, 0.34, 0.33), SKIN)
- if healer:
-  _cylinder(figure.hand, Vector3(0.19, 0.08, 0.11), 0.043, 0.055, 1.15, WOOD, 8)
-  _ball(figure.hand, Vector3(0.19, 0.66, 0.11), Vector3(0.34, 0.37, 0.32), GOLD)
-  _ball(figure.hand, Vector3(0.19, 0.69, 0.16), Vector3(0.25, 0.31, 0.26), Color("b0fb80"))
- elif tank:
-  _ball(body, Vector3(-0.39, 0.49, 0.25), Vector3(0.48, 0.66, 0.20), GOLD)
-  _ball(body, Vector3(-0.39, 0.49, 0.35), Vector3(0.37, 0.53, 0.13), color)
-  _ball(body, Vector3(-0.39, 0.49, 0.42), Vector3(0.13, 0.13, 0.09), GOLD)
- else:
-  var blade := _ball(figure.hand, Vector3(0.18, 0.18, 0.17), Vector3(0.17, 0.76, 0.12), Color("e6f4f4"), 7)
-  blade.rotation.z = -0.30
-  _box(figure.hand, Vector3(0.10, -0.10, 0.17), Vector3(0.29, 0.08, 0.12), GOLD)
+func _create_hero(parent: Node3D, at: Vector3, member: Companion) -> void:
+ var figure := _new_fighter(parent, at, 0.39 if member == null else 0.61)
+ figure.adventurer = AdventurerModel.new()
+ figure.adventurer.build(member)
+ figure.rig.add_child(figure.adventurer)
 
 func _create_boss(parent: Node3D, at: Vector3) -> void:
- var figure := _new_fighter(parent, at, -0.5, 1.41)
+ var figure := _new_fighter(parent, at, -0.5, 1.60)
  var body := figure.rig
  var plum := Color("795caa")
  var violet := Color("a181c9")
@@ -279,9 +251,13 @@ func _process(delta: float) -> void:
   var phase := _elapsed * 3.8 + float(i) * 1.7
   var hit := _boss_hit if boss else maxf(0.0, combat.party[i].impact_until - combat.time)
   var healing := not boss and combat.party[i].heal_until > combat.time
-  figure.rig.position.y = figure.rest_height + (sin(phase) + 1.0) * (0.023 if boss else 0.044)
-  figure.rig.rotation.z = sin(phase) * 0.037 + sin(hit * 36.0) * hit * 0.28
-  figure.hand.rotation.z = sin(phase * 0.71) * 0.24
+  figure.rig.position.y = figure.rest_height + (sin(phase) + 1.0) * (0.023 if boss else 0.012)
+  figure.rig.rotation.z = sin(phase) * 0.024 + sin(hit * 36.0) * hit * 0.28
+  if boss:
+   figure.hand.rotation.z = sin(phase * 0.71) * 0.24
+  else:
+   var casting := i == 0 and combat.casting_spell != -1
+   figure.adventurer.animate(phase, casting, delta)
   figure.heal_ring.visible = healing
   if healing:
    var progress := 1.0 - (combat.party[i].heal_until - combat.time) / 0.45
