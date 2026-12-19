@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Companion" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/companion.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ari"
+companion_name = "Ari"
+role = "Tank"
+description = "A steadfast shield bearer."
+max_hp = 150.0
+damage_per_second = 2.0

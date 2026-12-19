@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PartyRoster" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/party_roster.gd" id="1_roster"]
+[ext_resource type="Script" path="res://scripts/companion.gd" id="2_companion"]
+[ext_resource type="Resource" path="res://companions/ari.tres" id="ari"]
+[ext_resource type="Resource" path="res://companions/doran.tres" id="doran"]
+[ext_resource type="Resource" path="res://companions/freya.tres" id="freya"]
+[ext_resource type="Resource" path="res://companions/garrick.tres" id="garrick"]
+[ext_resource type="Resource" path="res://companions/bryn.tres" id="bryn"]
+[ext_resource type="Resource" path="res://companions/cleo.tres" id="cleo"]
+[ext_resource type="Resource" path="res://companions/elin.tres" id="elin"]
+[ext_resource type="Resource" path="res://companions/orin.tres" id="orin"]
+
+[resource]
+script = ExtResource("1_roster")
+members = Array[ExtResource("2_companion")]([ExtResource("ari"), ExtResource("doran"), ExtResource("freya"), ExtResource("garrick"), ExtResource("bryn"), ExtResource("cleo"), ExtResource("elin"), ExtResource("orin")])
+default_ids = Array[String](["ari", "bryn", "cleo"])

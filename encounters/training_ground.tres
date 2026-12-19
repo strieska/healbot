@@ -26,7 +26,6 @@ script = ExtResource("1_config")
 encounter_name = "The Training Ground"
 boss_name = "Training Boss"
 boss_health = 240.0
-party_damage_per_second = 9.0
 autoattack_damage = 15.0
 autoattack_interval = 3.0
 autoattack_target = 0

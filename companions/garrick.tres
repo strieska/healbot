@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Companion" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/companion.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "garrick"
+companion_name = "Garrick"
+role = "Tank"
+description = "A vigilant defender of the party."
+max_hp = 155.0
+damage_per_second = 2.1
