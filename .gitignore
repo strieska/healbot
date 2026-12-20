@@ -61,3 +61,20 @@ htmlcov/
 .godot/
 # Generated .NET build files
 .mono/
+
+### Development files
+# Design notes, configuration guides, and automated checks
+/docs/
+*.md
+
+# Local tooling settings
+/.codex/
+/.agents/
+/.idea/
+/.vscode/
+
+# Temporary files and logs
+*.log
+*.tmp
+*.bak
+*~
