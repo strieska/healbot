@@ -10,8 +10,9 @@ const HEALTH_LOW := Color("e3575d")
 const HEALTH_MID := Color("f6c465")
 
 var encounter: EncounterConfig
+var stage_number := 1
 var combat: Combat
-var companions: Array[Companion]
+var companions: Array[Companion] = []
 var _selected_spell := 0
 var _feedback := ""
 var frames: Array[Button] = []
@@ -35,7 +36,7 @@ func _ready() -> void:
  var scene_root := GameUI.screen(self, true, 0.9)
  var header := HBoxContainer.new()
  scene_root.add_child(header)
- var title := GameUI.heading(encounter.encounter_name, 32)
+ var title := GameUI.heading("1-%d" % stage_number, 32)
  title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
  title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  header.add_child(title)

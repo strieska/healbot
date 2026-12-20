@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="EncounterConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter_config.gd" id="1_config"]
+[ext_resource type="Script" path="res://scripts/encounter_ability.gd" id="2_ability"]
+
+[sub_resource type="Resource" id="ability_0"]
+script = ExtResource("2_ability")
+ability_name = "Tidal Surge"
+damage = 25.08
+damage_type = 1
+spell_element = 3
+target = 4
+first_use = 6.0
+interval = 9.850
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_1"]
+script = ExtResource("2_ability")
+ability_name = "Crushing Strike"
+damage = 42.84
+damage_type = 0
+spell_element = 0
+target = 3
+first_use = 11.0
+interval = 11.880
+cast_time = 2.5
+
+[resource]
+script = ExtResource("1_config")
+boss_name = "Drowned Oracle"
+boss_health = 270.0
+boss_affinity = 3
+autoattack_damage = 16.08
+autoattack_interval = 1.476
+abilities = Array[ExtResource("2_ability")]([SubResource("ability_0"), SubResource("ability_1")])
+victory_xp = 30
+loot = {
+"iron_helm": 0.40,
+"oak_shield": 0.40,
+"guardian_helm": 0.12
+}

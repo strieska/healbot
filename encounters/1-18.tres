@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EncounterConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter_config.gd" id="1_config"]
+[ext_resource type="Script" path="res://scripts/encounter_ability.gd" id="2_ability"]
+
+[sub_resource type="Resource" id="ability_0"]
+script = ExtResource("2_ability")
+ability_name = "Verdant Surge"
+damage = 27.06
+damage_type = 1
+spell_element = 2
+target = 4
+first_use = 6.0
+interval = 9.575
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_1"]
+script = ExtResource("2_ability")
+ability_name = "Crushing Strike"
+damage = 44.38
+damage_type = 0
+spell_element = 0
+target = 3
+first_use = 11.0
+interval = 11.660
+cast_time = 2.5
+
+[sub_resource type="Resource" id="ability_2"]
+script = ExtResource("2_ability")
+ability_name = "Warden's Mark"
+damage = 7.10
+damage_type = 1
+spell_element = 2
+target = 1
+first_use = 17.0
+interval = 18.000
+cast_time = 1.8
+
+[resource]
+script = ExtResource("1_config")
+boss_name = "Briar Sentinel"
+boss_health = 325.0
+boss_affinity = 2
+autoattack_damage = 18.06
+autoattack_interval = 1.432
+abilities = Array[ExtResource("2_ability")]([SubResource("ability_0"), SubResource("ability_1"), SubResource("ability_2")])
+victory_xp = 50
+loot = {
+"riveted_chest": 0.40,
+"trail_boots": 0.40,
+"warden_chest": 0.12
+}

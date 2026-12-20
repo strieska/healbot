@@ -3,12 +3,18 @@ extends Control
 
 signal closed
 
+const EQUIPMENT_SCREEN := preload("res://scripts/equipment_screen.gd")
+
 var roster: PartyRoster
 var selection: PartySelection
+var characters: CharacterProgress
+var _root: VBoxContainer
+var _equipment: Control
 var _draft: Array[String]
 var _selected_slot := 0
 var _slots: Array[Button] = []
 var _entries: Array[Button] = []
+var _slot_equipment: Array[Button] = []
 var _slot_portraits: Array[TextureRect] = []
 var _slot_badges: Array[HBoxContainer] = []
 var _discard: ConfirmationDialog
@@ -16,7 +22,8 @@ var _save_error: AcceptDialog
 
 func _ready() -> void:
  _draft = selection.confirmed_ids()
- var root := GameUI.screen(self)
+ _root = GameUI.screen(self)
+ var root := _root
  _build_header(root)
  var content := HBoxContainer.new()
  content.add_theme_constant_override("separation", 20)
@@ -25,18 +32,23 @@ func _ready() -> void:
 
  var slots := VBoxContainer.new()
  var slot_panel := GameUI.panel(Color("173d46"), Color("6eb49f"))
- slot_panel.custom_minimum_size.x = 376
+ slot_panel.custom_minimum_size.x = 460
  content.add_child(slot_panel)
  slot_panel.add_child(slots)
  slots.add_theme_constant_override("separation", 6)
  var slot_title := GameUI.heading("Your Companions", 24)
  slot_title.mouse_filter = Control.MOUSE_FILTER_PASS
- slot_title.tooltip_text = "Select a slot, then choose a companion from the roster."
+ slot_title.tooltip_text = "Select a companion slot, then choose a replacement from the roster."
  slots.add_child(slot_title)
  for i in range(PartyRoster.PARTY_SIZE):
+  var line := HBoxContainer.new()
+  slots.add_child(line)
   var slot := _row(_select_slot.bind(i), 100)
   slot.add_theme_font_size_override("font_size", 15)
-  slots.add_child(slot)
+  line.add_child(slot)
+  var edit := _equipment_button(_edit_slot.bind(i))
+  _slot_equipment.append(edit)
+  line.add_child(edit)
   _slots.append(slot)
   _slot_portraits.append(_add_portrait(slot))
   _slot_badges.append(_add_badge_row(slot))
@@ -57,8 +69,13 @@ func _ready() -> void:
  roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  scroll.add_child(roster_list)
  for member in roster.members:
+  var line := HBoxContainer.new()
+  roster_list.add_child(line)
   var entry := _row(_choose_companion.bind(member.id), 130)
-  roster_list.add_child(entry)
+  line.add_child(entry)
+  var edit := _equipment_button(_show_equipment.bind(member.id))
+  edit.accessibility_name = "Equipment for " + member.companion_name
+  line.add_child(edit)
   _entries.append(entry)
   _add_portrait(entry).texture = member.portrait
   _show_member_badges(_add_badge_row(entry), member)
@@ -96,12 +113,7 @@ func _build_header(root: VBoxContainer) -> void:
  title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
  title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  header.add_child(title)
- var healer := GameUI.label("You · Healer · %d HP\n%s" % [
-  Combat.HEALER_MAX_HP, GameUI.attributes_summary(Combat.HEALER_ATTRIBUTES),
- ], 15)
- healer.mouse_filter = Control.MOUSE_FILTER_PASS
- healer.tooltip_text = GameUI.attributes_tooltip(Combat.HEALER_ATTRIBUTES)
- header.add_child(healer)
+ header.add_child(GameUI.button("Healer Equipment", _show_equipment.bind(CharacterProgress.HEALER), MenuButtonTrim.Icon.PARTY))
  header.add_child(ElementBadge.affinity_badge(Combat.HEALER_ATTRIBUTES.affinity))
  header.add_child(ElementBadge.healing_badge())
 
@@ -159,9 +171,45 @@ func _tint_row(row: Button, color: Color, accent: Color) -> void:
   style.set_content_margin(SIDE_LEFT, 74)
   style.set_content_margin(SIDE_BOTTOM, 31)
 
+func _equipment_button(action: Callable) -> Button:
+ var button := Button.new()
+ button.text = "Equipment"
+ button.custom_minimum_size = Vector2(105, 50)
+ button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ button.add_theme_color_override("font_color", GameUI.CREAM)
+ GameUI.tint_button(button, Color("274b4f"), Color("c99159"))
+ button.pressed.connect(action)
+ return button
+
 func _select_slot(index: int) -> void:
  _selected_slot = index
  _refresh()
+
+func _edit_slot(index: int) -> void:
+ _show_equipment(_draft[index])
+
+func _show_equipment(id: String) -> void:
+ _root.hide()
+ var screen := EQUIPMENT_SCREEN.new()
+ screen.characters = characters
+ screen.character_id = id
+ screen.member = roster.find_member(id)
+ screen.closed.connect(_close_equipment)
+ screen.save_failed.connect(_show_equipment_save_error)
+ _equipment = screen
+ screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ add_child(screen)
+
+func _close_equipment() -> void:
+ remove_child(_equipment)
+ _equipment.queue_free()
+ _equipment = null
+ _root.show()
+ _refresh()
+
+func _show_equipment_save_error() -> void:
+ _save_error.dialog_text = "Could not save your equipment. Please try again."
+ _save_error.popup_centered()
 
 func _choose_companion(id: String) -> void:
  var other := _draft.find(id)
@@ -174,6 +222,7 @@ func _refresh() -> void:
  for i in range(_slots.size()):
   var member := roster.find_member(_draft[i])
   var active := i == _selected_slot
+  _slot_equipment[i].accessibility_name = "Equipment for " + member.companion_name
   _slot_portraits[i].texture = member.portrait
   _tint_row(_slots[i], Color("276c5b") if active else Color("254b53"), GameUI.GOLD if active else Color("508781"))
   _slots[i].text = "%s%s · %s\n%s" % ["▶ " if i == _selected_slot else "", member.companion_name, member.role, _stats(member)]
@@ -188,14 +237,17 @@ func _refresh() -> void:
   _entries[i].tooltip_text = GameUI.attributes_tooltip(member.attributes)
 
 func _stats(member: Companion) -> String:
- return "%d HP · %.2f DPS\n%s" % [
-  member.max_hp, member.attributes.boosted_output(member.damage_per_second), GameUI.attributes_summary(member.attributes),
+ var stats := characters.combat_stats(member.id, member.max_hp, member.damage_per_second, member.attributes)
+ var attributes: CombatAttributes = stats.attributes
+ return "Lv %d · %d HP · %.2f DPS\n%s" % [
+  characters.level(member.id), stats.hp, attributes.boosted_output(stats.dps), GameUI.attributes_summary(attributes),
  ]
 
 func _confirm() -> void:
  if selection.confirm(_draft):
   closed.emit()
  else:
+  _save_error.dialog_text = "Could not save your party. Please try again."
   _save_error.popup_centered()
 
 func _back() -> void:

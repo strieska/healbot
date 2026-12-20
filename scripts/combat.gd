@@ -55,14 +55,14 @@ var _ability_ready_at: Array[float] = []
 var _active_ability := -1
 var _ability_hits_at := INF
 
-func _init(encounter: EncounterConfig, companions: Array[Companion], rng: RandomNumberGenerator = null, healer_attributes: CombatAttributes = HEALER_ATTRIBUTES) -> void:
+func _init(encounter: EncounterConfig, companions: Array[Companion], rng: RandomNumberGenerator = null, healer_attributes: CombatAttributes = HEALER_ATTRIBUTES, healer_hp: float = HEALER_MAX_HP) -> void:
  _encounter = encounter
  _rng = rng if rng != null else RandomNumberGenerator.new()
  boss_hp = encounter.boss_health
  _next_autoattack = encounter.autoattack_interval
  for ability in encounter.abilities:
   _ability_ready_at.append(ability.first_use)
- party.append(Combatant.new("You · Healer", HEALER_MAX_HP, healer_attributes))
+ party.append(Combatant.new("You · Healer", healer_hp, healer_attributes))
  for member in companions:
   var index := party.size()
   _companions.append(index)
