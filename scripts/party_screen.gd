@@ -14,9 +14,8 @@ var _draft: Array[String]
 var _selected_slot := 0
 var _slots: Array[Button] = []
 var _entries: Array[Button] = []
-var _slot_equipment: Array[Button] = []
 var _slot_portraits: Array[TextureRect] = []
-var _slot_badges: Array[HBoxContainer] = []
+var _slot_details: Array[HBoxContainer] = []
 var _discard: ConfirmationDialog
 var _save_error: AcceptDialog
 
@@ -32,26 +31,21 @@ func _ready() -> void:
 
  var slots := VBoxContainer.new()
  var slot_panel := GameUI.panel(Color("173d46"), Color("6eb49f"))
- slot_panel.custom_minimum_size.x = 460
+ slot_panel.custom_minimum_size.x = 250
+ slot_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
  content.add_child(slot_panel)
  slot_panel.add_child(slots)
  slots.add_theme_constant_override("separation", 6)
- var slot_title := GameUI.heading("Your Companions", 24)
+ var slot_title := GameUI.heading("Party", 24)
  slot_title.mouse_filter = Control.MOUSE_FILTER_PASS
  slot_title.tooltip_text = "Select a companion slot, then choose a replacement from the roster."
  slots.add_child(slot_title)
  for i in range(PartyRoster.PARTY_SIZE):
-  var line := HBoxContainer.new()
-  slots.add_child(line)
-  var slot := _row(_select_slot.bind(i), 100)
-  slot.add_theme_font_size_override("font_size", 15)
-  line.add_child(slot)
-  var edit := _equipment_button(_edit_slot.bind(i))
-  _slot_equipment.append(edit)
-  line.add_child(edit)
+  var slot := _row(_select_slot.bind(i), 80)
+  slots.add_child(slot)
   _slots.append(slot)
   _slot_portraits.append(_add_portrait(slot))
-  _slot_badges.append(_add_badge_row(slot))
+  _slot_details.append(_add_badge_row(slot))
 
  var roster_column := VBoxContainer.new()
  roster_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,8 +67,14 @@ func _ready() -> void:
   roster_list.add_child(line)
   var entry := _row(_choose_companion.bind(member.id), 130)
   line.add_child(entry)
-  var edit := _equipment_button(_show_equipment.bind(member.id))
-  edit.accessibility_name = "Equipment for " + member.companion_name
+  var level_badge := GameUI.panel(Color("17343c"), Color("947951"), 8)
+  level_badge.custom_minimum_size.x = 90
+  level_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+  var level := GameUI.label("Level %d" % characters.level(member.id), 16)
+  level.add_theme_color_override("font_color", GameUI.GOLD)
+  level_badge.add_child(level)
+  line.add_child(level_badge)
+  var edit := GameUI.button("Equipment for " + member.companion_name, _show_equipment.bind(member.id), MenuButtonTrim.Icon.EQUIPMENT, true)
   line.add_child(edit)
   _entries.append(entry)
   _add_portrait(entry).texture = member.portrait
@@ -155,14 +155,32 @@ func _add_badge_row(row: Button) -> HBoxContainer:
  return badges
 
 func _show_member_badges(row: HBoxContainer, member: Companion) -> void:
- for old_badge in row.get_children():
-  row.remove_child(old_badge)
-  old_badge.queue_free()
  var affinity := ElementBadge.affinity_badge(member.attributes.affinity)
  var attack := ElementBadge.attack_badge(member.attack_type, member.attributes.affinity)
  for badge in [affinity, attack]:
   badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
   row.add_child(badge)
+
+func _show_slot_details(row: HBoxContainer, member: Companion, hp: float, dps: float) -> void:
+ for child in row.get_children():
+  row.remove_child(child)
+  child.queue_free()
+ row.add_child(_stat_pictogram(ElementBadge.Mark.HEALING, Color("a6e76b"), String.num(hp, 0)))
+ row.add_child(_stat_pictogram(ElementBadge.Mark.PHYSICAL_ATTACK, Color("f4d0a1"), String.num(dps, 1)))
+ var affinity := ElementBadge.affinity_badge(member.attributes.affinity, false)
+ affinity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ row.add_child(affinity)
+
+func _stat_pictogram(mark: ElementBadge.Mark, ink: Color, value: String) -> HBoxContainer:
+ var pair := HBoxContainer.new()
+ pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ pair.add_theme_constant_override("separation", 3)
+ pair.add_child(ElementBadge.Symbol.new(Elements.Affinity.NEUTRAL, mark, ink))
+ var label := GameUI.label(value, 14)
+ label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ pair.add_child(label)
+ return pair
 
 func _tint_row(row: Button, color: Color, accent: Color) -> void:
  GameUI.tint_button(row, color, accent)
@@ -171,22 +189,9 @@ func _tint_row(row: Button, color: Color, accent: Color) -> void:
   style.set_content_margin(SIDE_LEFT, 74)
   style.set_content_margin(SIDE_BOTTOM, 31)
 
-func _equipment_button(action: Callable) -> Button:
- var button := Button.new()
- button.text = "Equipment"
- button.custom_minimum_size = Vector2(105, 50)
- button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
- button.add_theme_color_override("font_color", GameUI.CREAM)
- GameUI.tint_button(button, Color("274b4f"), Color("c99159"))
- button.pressed.connect(action)
- return button
-
 func _select_slot(index: int) -> void:
  _selected_slot = index
  _refresh()
-
-func _edit_slot(index: int) -> void:
- _show_equipment(_draft[index])
 
 func _show_equipment(id: String) -> void:
  _root.hide()
@@ -222,12 +227,17 @@ func _refresh() -> void:
  for i in range(_slots.size()):
   var member := roster.find_member(_draft[i])
   var active := i == _selected_slot
-  _slot_equipment[i].accessibility_name = "Equipment for " + member.companion_name
+  var stats := characters.combat_stats(member.id, member.max_hp, member.damage_per_second, member.attributes)
+  var attributes: CombatAttributes = stats.attributes
+  var dps := attributes.boosted_output(stats.dps)
   _slot_portraits[i].texture = member.portrait
   _tint_row(_slots[i], Color("276c5b") if active else Color("254b53"), GameUI.GOLD if active else Color("508781"))
-  _slots[i].text = "%s%s · %s\n%s" % ["▶ " if i == _selected_slot else "", member.companion_name, member.role, _stats(member)]
-  _slots[i].tooltip_text = GameUI.attributes_tooltip(member.attributes)
-  _show_member_badges(_slot_badges[i], member)
+  _slots[i].text = member.companion_name
+  _slots[i].tooltip_text = "%s · %s\n%d HP · %.1f DPS · %s affinity" % [
+   member.companion_name, member.role, stats.hp, dps, Elements.display_name(attributes.affinity),
+  ]
+  _slots[i].accessibility_name = "%s party slot %d: %s" % ["Selected" if active else "Choose", i + 1, _slots[i].tooltip_text]
+  _show_slot_details(_slot_details[i], member, stats.hp, dps)
  for i in range(_entries.size()):
   var member := roster.members[i]
   var in_party := _draft.has(member.id)
@@ -239,8 +249,8 @@ func _refresh() -> void:
 func _stats(member: Companion) -> String:
  var stats := characters.combat_stats(member.id, member.max_hp, member.damage_per_second, member.attributes)
  var attributes: CombatAttributes = stats.attributes
- return "Lv %d · %d HP · %.2f DPS\n%s" % [
-  characters.level(member.id), stats.hp, attributes.boosted_output(stats.dps), GameUI.attributes_summary(attributes),
+ return "%d HP · %.2f DPS\n%s" % [
+  stats.hp, attributes.boosted_output(stats.dps), GameUI.attributes_summary(attributes),
  ]
 
 func _confirm() -> void:

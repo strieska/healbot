@@ -1,7 +1,7 @@
 class_name MenuButtonTrim
 extends Control
 
-enum Icon { ENCOUNTER, PARTY, EXIT, BACK, CONFIRM, RETRY, PAUSE, RESUME }
+enum Icon { ENCOUNTER, PARTY, EXIT, BACK, CONFIRM, RETRY, PAUSE, RESUME, EQUIPMENT }
 
 const BRASS := Color("efc178")
 const LIGHT := Color("ffdea1")
@@ -68,6 +68,12 @@ func _mark(at: Vector2) -> void:
    _stroke(at, Vector2(3, -6), Vector2(3, 6), 2.8)
   Icon.RESUME:
    draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -7), at + Vector2(7, 0), at + Vector2(-5, 7)]), LIGHT)
+  Icon.EQUIPMENT:
+   for tooth in range(8):
+    var radial := Vector2.from_angle(tooth * TAU / 8.0)
+    _stroke(at, radial * 6.0, radial * 10.0, 3.0)
+   draw_circle(at, 7.5, LIGHT, true, -1.0, true)
+   draw_circle(at, 3.0, BADGE, true, -1.0, true)
 
 func _stroke(at: Vector2, start: Vector2, end: Vector2, width := 2.0) -> void:
  draw_line(at + start, at + end, LIGHT, width, true)

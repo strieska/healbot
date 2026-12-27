@@ -62,6 +62,16 @@ htmlcov/
 # Generated .NET build files
 .mono/
 
+# Local iOS signing preset and generated Xcode export
+/export_presets.cfg
+/Healbot/
+/Healbot.xcodeproj/
+/Healbot.xcarchive/
+/Healbot.pck
+/Healbot.ipa
+/*.xcframework/
+/PrivacyInfo.xcprivacy
+
 ### Development files
 # Design notes, configuration guides, and automated checks
 /docs/
