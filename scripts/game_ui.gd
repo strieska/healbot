@@ -47,6 +47,11 @@ static func label(text: String, size := 24) -> Label:
  caption.add_theme_color_override("font_color", CREAM)
  return caption
 
+static func item_label(id: String, size: int) -> Label:
+ var caption := label(EncounterRewards.item_name(id), size)
+ caption.add_theme_color_override("font_color", EncounterRewards.item_color(id))
+ return caption
+
 static func heading(text: String, size := 38) -> Label:
  var title := label(text, size)
  var font := FontVariation.new()
@@ -150,7 +155,7 @@ static func attributes_summary(attributes: CombatAttributes) -> String:
  ]
 
 static func attributes_tooltip(attributes: CombatAttributes) -> String:
- return "%s\nPhysical damage reduced by %.1f%%\nSpell damage reduced by %.1f%%\nDamage and healing increased by %.1f%%" % [
-  attributes_summary(attributes), 100.0 - attributes.incoming_damage(100.0, false),
-  100.0 - attributes.incoming_damage(100.0, true), attributes.power,
+ return "%s\nPhysical damage reduced by %.1f%%\nElemental damage reduced by %.1f%%\nDamage and healing increased by %.1f%%" % [
+  attributes_summary(attributes), 100.0 - attributes.incoming_damage(100.0, Elements.Affinity.PHYSICAL),
+  100.0 - attributes.incoming_damage(100.0, Elements.Affinity.FIRE), attributes.power,
  ]

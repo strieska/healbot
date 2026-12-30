@@ -4,11 +4,10 @@ extends Resource
 @export var armor: float = 0.0
 @export var resistance: float = 0.0
 @export var power: float = 0.0
-@export var affinity: Elements.Affinity = Elements.Affinity.NEUTRAL
+@export var affinity: Elements.Affinity = Elements.Affinity.PHYSICAL
 
-func incoming_damage(base: float, is_spell: bool) -> float:
- var damage := base * _damage_multiplier(armor)
- return damage * _damage_multiplier(resistance) if is_spell else damage
+func incoming_damage(base: float, damage_affinity: Elements.Affinity) -> float:
+ return base * _damage_multiplier(armor if damage_affinity == Elements.Affinity.PHYSICAL else resistance)
 
 func boosted_output(base: float) -> float:
  return base * (1.0 + power / 100.0)

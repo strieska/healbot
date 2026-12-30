@@ -2,7 +2,23 @@ class_name EncounterRewards
 extends RefCounted
 
 const SLOTS := ["Weapon", "Helmet", "Chest", "Offhand", "Boots"]
+const RARITY_COLORS := {
+ "Common": Color.WHITE,
+ "Uncommon": Color("b8df8a"),
+ "Rare": Color("80bcff"),
+ "Epic": Color("d2a4ff"),
+ "Legendary": Color("ffae67"),
+}
 const ITEMS := {
+ "apprentice_staff": {"name": "Apprentice Staff", "slot": "Weapon", "rarity": "Common", "power": 16},
+ "runed_staff": {"name": "Runed Staff", "slot": "Weapon", "rarity": "Uncommon", "power": 26},
+ "linen_mantle": {"name": "Linen Mantle", "slot": "Chest", "rarity": "Common", "resistance": 20, "hp": 8},
+ "warded_mantle": {"name": "Warded Mantle", "slot": "Chest", "rarity": "Uncommon", "resistance": 30, "hp": 14},
+ "scout_cap": {"name": "Scout Cap", "slot": "Helmet", "rarity": "Common", "armor": 5, "resistance": 6, "power": 3},
+ "sentinel_cap": {"name": "Sentinel Cap", "slot": "Helmet", "rarity": "Uncommon", "armor": 8, "resistance": 10, "power": 5},
+ "traveler_boots": {"name": "Traveler Boots", "slot": "Boots", "rarity": "Common", "hp": 6, "resistance": 6},
+ "vanguard_boots": {"name": "Vanguard Boots", "slot": "Boots", "rarity": "Uncommon", "hp": 12, "armor": 10},
+ "steel_shield": {"name": "Steel Shield", "slot": "Offhand", "rarity": "Uncommon", "armor": 38},
  "trail_boots": {"name": "Trail Boots", "slot": "Boots", "rarity": "Common", "hp": 8},
  "iron_sword": {"name": "Iron Sword", "slot": "Weapon", "rarity": "Common", "power": 16},
  "iron_helm": {"name": "Iron Helm", "slot": "Helmet", "rarity": "Common", "hp": 6, "armor": 5},
@@ -15,9 +31,12 @@ const ITEMS := {
  "warden_chest": {"name": "Warden Chestpiece", "slot": "Chest", "rarity": "Uncommon", "armor": 30, "hp": 16},
  "ward_shield": {"name": "Ward Shield", "slot": "Offhand", "rarity": "Uncommon", "armor": 34, "resistance": 12},
 }
-static func item_label(id: String) -> String:
- var item: Dictionary = ITEMS[id]
- return "%s · %s" % [item.name, item.rarity]
+
+static func item_name(id: String) -> String:
+ return ITEMS[id].name
+
+static func item_color(id: String) -> Color:
+ return RARITY_COLORS.get(ITEMS[id].rarity, Color.WHITE)
 
 static func bonuses(id: String) -> String:
  var item: Dictionary = ITEMS[id]

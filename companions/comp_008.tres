@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://bplmegiaushog"]
+
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://ybo3radhnqw7" path="res://assets/chat-character-artwork-1024x1536/05-village-witch/03-tier-1-e9f96daf.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+
+[sub_resource type="Resource" id="Resource_attributes"]
+script = ExtResource("3_attributes")
+armor = 10.0
+resistance = 12.0
+power = 15.0
+affinity = 5
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2_artwork")
+region = Rect2(400, 355, 214, 214)
+filter_clip = true
+
+[resource]
+script = ExtResource("1")
+id = "comp_008"
+companion_name = "Orin"
+role = 2
+description = "A village witch who brews remedies and wields dark magic."
+max_hp = 95.0
+attack_damage = 5.88
+attack_interval = 1.4
+portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
+attributes = SubResource("Resource_attributes")

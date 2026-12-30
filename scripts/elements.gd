@@ -1,11 +1,10 @@
 class_name Elements
 extends RefCounted
 
-enum Affinity { NEUTRAL, FIRE, NATURE, WATER, LIGHT, DARK }
-enum AttackType { PHYSICAL, MAGIC }
+enum Affinity { PHYSICAL, FIRE, NATURE, WATER, LIGHT, DARK }
 
-const ADVANTAGE := 1.25
-const DISADVANTAGE := 0.8
+const CRIT_ADVANTAGE := 10.0
+const CRIT_DISADVANTAGE := 5.0
 const STRONG_AGAINST := {
  Affinity.FIRE: Affinity.NATURE,
  Affinity.NATURE: Affinity.WATER,
@@ -15,22 +14,14 @@ const STRONG_AGAINST := {
 }
 
 static func is_affinity(value: Affinity) -> bool:
- return value >= Affinity.NEUTRAL and value <= Affinity.DARK
+ return value >= Affinity.PHYSICAL and value <= Affinity.DARK
 
-static func is_magic_element(value: Affinity) -> bool:
- return value != Affinity.NEUTRAL and is_affinity(value)
-
-static func multiplier(attack: Affinity, defense: Affinity) -> float:
- if attack == Affinity.NEUTRAL or defense == Affinity.NEUTRAL:
-  return 1.0
+static func critical_chance(base_chance: float, attack: Affinity, defense: Affinity) -> float:
  if STRONG_AGAINST.get(attack) == defense:
-  return ADVANTAGE
- if STRONG_AGAINST.get(defense) == attack:
-  return DISADVANTAGE
- return 1.0
+  base_chance += CRIT_ADVANTAGE
+ elif STRONG_AGAINST.get(defense) == attack:
+  base_chance -= CRIT_DISADVANTAGE
+ return clampf(base_chance, 0.0, 100.0)
 
 static func display_name(affinity: Affinity) -> String:
  return String(Affinity.find_key(affinity)).capitalize() if is_affinity(affinity) else "Unknown"
-
-static func attack_name(type: AttackType, element: Affinity) -> String:
- return display_name(element) + " magic" if type == AttackType.MAGIC else "Physical"

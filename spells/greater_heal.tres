@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="HealerSpell" format=3 uid="uid://ccmlsi7xfmhbo"]
+
+[ext_resource type="Script" uid="uid://bbxuil6ff2y23" path="res://scripts/healer_spell.gd" id="1_spell"]
+[ext_resource type="Script" uid="uid://6fwsvo1e0et2" path="res://scripts/direct_heal_effect.gd" id="2_heal"]
+[ext_resource type="Texture2D" uid="uid://dtfre0kydxt54" path="res://assets/art/greater_heal.png" id="3_icon"]
+
+[sub_resource type="Resource" id="DirectHeal"]
+script = ExtResource("2_heal")
+base_healing = 30.0
+
+[resource]
+script = ExtResource("1_spell")
+id = "greater_heal"
+display_name = "Greater Heal"
+icon = ExtResource("3_icon")
+cast_time = 2.5
+mana_cost = 5.0
+effect = SubResource("DirectHeal")

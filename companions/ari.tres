@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://cquxeuhy60sin"]
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://dh44ruk60u356"]
 
 [ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://bskfw5kq2wdp3" path="res://assets/art/companions.jpg" id="2_portraits"]
-[ext_resource type="Script" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+[ext_resource type="Texture2D" uid="uid://c4qfp8agw04nv" path="res://assets/chat-character-artwork-1024x1536/07-pirate/06-corrected-base-ebd16862.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
 
 [sub_resource type="Resource" id="Resource_attributes"]
 script = ExtResource("3_attributes")
@@ -12,18 +12,17 @@ power = 5.0
 affinity = 3
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
-atlas = ExtResource("2_portraits")
-region = Rect2(2, 2, 252, 252)
+atlas = ExtResource("2_artwork")
+region = Rect2(366, 16, 236, 236)
 filter_clip = true
 
 [resource]
 script = ExtResource("1")
-id = "ari"
-companion_name = "Ari"
-role = "Tank"
-description = "A steadfast shield bearer."
-max_hp = 150.0
-damage_per_second = 2.0
-attack_type = 0
+id = "comp_001"
+companion_name = "Constance"
+description = "A cutthroat pirate captain who leads from the front."
+attack_damage = 4.2
+attack_interval = 1.2
 portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
 attributes = SubResource("Resource_attributes")

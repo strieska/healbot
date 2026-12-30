@@ -25,7 +25,7 @@ var _panning := false
 var _pan_origin := 0.0
 
 func _ready() -> void:
- horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+ horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
  vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
  follow_focus = true
  size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -80,7 +80,9 @@ func _add_pin(index: int) -> void:
  pin.custom_minimum_size = PIN_SIZE
  pin.accessibility_name = "Encounter " + pin.text
  pin.disabled = index >= unlocked_count
- if pin.disabled:
+ if index >= EncounterCatalog.PLAYABLE_COUNT:
+  pin.tooltip_text = "Coming later"
+ elif pin.disabled:
   pin.tooltip_text = "Clear 1-%d to unlock" % index
  pin.add_theme_font_size_override("font_size", 16)
  pin.add_theme_color_override("font_color", GameUI.CREAM)

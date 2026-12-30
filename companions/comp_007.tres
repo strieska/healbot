@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://e6l1vxbg6jtl"]
+
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://3hovbi7s15p3" path="res://assets/chat-character-artwork-1024x1536/01-steppe-archer/05-version-2e37f239.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+
+[sub_resource type="Resource" id="Resource_attributes"]
+script = ExtResource("3_attributes")
+armor = 12.0
+resistance = 18.0
+power = 8.0
+affinity = 2
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2_artwork")
+region = Rect2(362, 22, 210, 210)
+filter_clip = true
+
+[resource]
+script = ExtResource("1")
+id = "comp_007"
+companion_name = "Elin"
+role = 2
+description = "A steppe archer who follows the old hunting trails."
+max_hp = 110.0
+attack_damage = 4.07
+attack_interval = 1.1
+portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
+attributes = SubResource("Resource_attributes")

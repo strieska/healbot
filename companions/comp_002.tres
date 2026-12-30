@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://drsvky8r6klpk"]
+
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://cg0mi3kp1htjv" path="res://assets/chat-character-artwork-1024x1536/04-tank-warrior/02-version-4f503d5e.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+
+[sub_resource type="Resource" id="Resource_attributes"]
+script = ExtResource("3_attributes")
+armor = 44.0
+resistance = 10.0
+power = 4.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2_artwork")
+region = Rect2(388, 121, 215, 215)
+filter_clip = true
+
+[resource]
+script = ExtResource("1")
+id = "comp_002"
+companion_name = "Doran"
+role = 0
+description = "A veteran warrior who still trusts his battered shield."
+max_hp = 165.0
+attack_damage = 2.24
+attack_interval = 1.8
+portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
+attributes = SubResource("Resource_attributes")

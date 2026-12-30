@@ -1,17 +1,22 @@
-[gd_resource type="Resource" script_class="PartyRoster" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="PartyRoster" format=3 uid="uid://dx0xlmvo72hf3"]
 
-[ext_resource type="Script" path="res://scripts/party_roster.gd" id="1_roster"]
-[ext_resource type="Script" path="res://scripts/companion.gd" id="2_companion"]
-[ext_resource type="Resource" path="res://companions/ari.tres" id="ari"]
-[ext_resource type="Resource" path="res://companions/doran.tres" id="doran"]
-[ext_resource type="Resource" path="res://companions/freya.tres" id="freya"]
-[ext_resource type="Resource" path="res://companions/garrick.tres" id="garrick"]
-[ext_resource type="Resource" path="res://companions/bryn.tres" id="bryn"]
-[ext_resource type="Resource" path="res://companions/cleo.tres" id="cleo"]
-[ext_resource type="Resource" path="res://companions/elin.tres" id="elin"]
-[ext_resource type="Resource" path="res://companions/orin.tres" id="orin"]
+[ext_resource type="Script" uid="uid://g1aj03s021h0" path="res://scripts/party_roster.gd" id="1_roster"]
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="2_companion"]
+[ext_resource type="Resource" uid="uid://cquxeuhy60sin" path="res://companions/comp_001.tres" id="comp_001"]
+[ext_resource type="Resource" uid="uid://drsvky8r6klpk" path="res://companions/comp_002.tres" id="comp_002"]
+[ext_resource type="Resource" uid="uid://cwtfjd6pwf7pb" path="res://companions/comp_003.tres" id="comp_003"]
+[ext_resource type="Resource" uid="uid://n654vxocfe86" path="res://companions/comp_004.tres" id="comp_004"]
+[ext_resource type="Resource" uid="uid://dxjgxuqcdrwcc" path="res://companions/comp_005.tres" id="comp_005"]
+[ext_resource type="Resource" uid="uid://cijailsw2y3li" path="res://companions/comp_006.tres" id="comp_006"]
+[ext_resource type="Resource" uid="uid://e6l1vxbg6jtl" path="res://companions/comp_007.tres" id="comp_007"]
+[ext_resource type="Resource" uid="uid://bplmegiaushog" path="res://companions/comp_008.tres" id="comp_008"]
+[ext_resource type="Resource" uid="uid://dli75cnvqmsfk" path="res://companions/comp_009.tres" id="comp_009"]
+[ext_resource type="Resource" uid="uid://e5vkllku428j" path="res://companions/comp_010.tres" id="comp_010"]
+[ext_resource type="Resource" uid="uid://cri431hd6alf1" path="res://companions/comp_011.tres" id="comp_011"]
+[ext_resource type="Resource" uid="uid://x2qe7qgqjh7k" path="res://companions/comp_012.tres" id="comp_012"]
+[ext_resource type="Resource" uid="uid://bi6gfk5dg1kib" path="res://companions/comp_013.tres" id="comp_013"]
 
 [resource]
 script = ExtResource("1_roster")
-members = Array[ExtResource("2_companion")]([ExtResource("ari"), ExtResource("doran"), ExtResource("freya"), ExtResource("garrick"), ExtResource("bryn"), ExtResource("cleo"), ExtResource("elin"), ExtResource("orin")])
-default_ids = Array[String](["ari", "bryn", "cleo"])
+members = Array[ExtResource("2_companion")]([ExtResource("comp_001"), ExtResource("comp_002"), ExtResource("comp_003"), ExtResource("comp_004"), ExtResource("comp_005"), ExtResource("comp_006"), ExtResource("comp_007"), ExtResource("comp_008"), ExtResource("comp_009"), ExtResource("comp_010"), ExtResource("comp_011"), ExtResource("comp_012"), ExtResource("comp_013")])
+default_ids = Array[String](["comp_001", "comp_005", "comp_006"])

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://x2qe7qgqjh7k"]
+
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://epjjewv35ibt" path="res://assets/chat-character-artwork-1024x1536/11-succubus/02-base-revised-18be0157.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+
+[sub_resource type="Resource" id="Resource_attributes"]
+script = ExtResource("3_attributes")
+armor = 9.0
+resistance = 17.0
+power = 8.0
+affinity = 5
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2_artwork")
+region = Rect2(392, 42, 224, 224)
+filter_clip = true
+
+[resource]
+script = ExtResource("1")
+id = "comp_012"
+companion_name = "Lysara"
+role = 2
+description = "A succubus who wears down enemies with dark magic."
+max_hp = 90.0
+attack_damage = 5.04
+attack_interval = 1.2
+portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
+attributes = SubResource("Resource_attributes")

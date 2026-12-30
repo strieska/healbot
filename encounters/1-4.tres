@@ -1,14 +1,13 @@
-[gd_resource type="Resource" script_class="EncounterConfig" format=3]
+[gd_resource type="Resource" script_class="EncounterConfig" format=3 uid="uid://c1d26asgper3g"]
 
-[ext_resource type="Script" path="res://scripts/encounter_config.gd" id="1_config"]
-[ext_resource type="Script" path="res://scripts/encounter_ability.gd" id="2_ability"]
+[ext_resource type="Script" uid="uid://cawv6o6f3pjf8" path="res://scripts/encounter_config.gd" id="1_config"]
+[ext_resource type="Script" uid="uid://ddkbgw0nvhabb" path="res://scripts/encounter_ability.gd" id="2_ability"]
 
 [sub_resource type="Resource" id="ability_0"]
 script = ExtResource("2_ability")
 ability_name = "Tidal Surge"
-damage = 24.54
-damage_type = 1
-spell_element = 3
+damage = 18.9
+damage_affinity = 3
 target = 4
 first_use = 6.0
 interval = 9.925
@@ -17,25 +16,23 @@ cast_time = 2.5
 [sub_resource type="Resource" id="ability_1"]
 script = ExtResource("2_ability")
 ability_name = "Crushing Strike"
-damage = 42.42
-damage_type = 0
-spell_element = 0
+damage = 32.66
+damage_affinity = 0
 target = 3
 first_use = 11.0
-interval = 11.940
+interval = 11.94
 cast_time = 2.5
 
 [resource]
 script = ExtResource("1_config")
 boss_name = "Brine Alchemist"
-boss_health = 255.0
+boss_health = 615.0
 boss_affinity = 3
-autoattack_damage = 15.54
+autoattack_damage = 11.97
 autoattack_interval = 1.488
 abilities = Array[ExtResource("2_ability")]([SubResource("ability_0"), SubResource("ability_1")])
-victory_xp = 20
 loot = {
-"oak_shield": 0.40,
-"amber_focus": 0.40,
-"riveted_chest": 0.40
+"amber_focus": 0.4,
+"oak_shield": 0.4,
+"riveted_chest": 0.4
 }

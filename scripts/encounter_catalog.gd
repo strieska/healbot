@@ -1,6 +1,8 @@
 class_name EncounterCatalog
 extends RefCounted
 
+const PLAYABLE_COUNT := 10
+
 # The biome arrays set the journey order and keep the resources in exported builds.
 const COASTLANDS := [
  preload("res://encounters/1-1.tres"),

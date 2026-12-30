@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Companion" format=3 uid="uid://cri431hd6alf1"]
+
+[ext_resource type="Script" uid="uid://b1o6rosfwhq02" path="res://scripts/companion.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://cq1n0o7svln5p" path="res://assets/chat-character-artwork-1024x1536/10-demon-tank/03-volcanic-base-e3d43d82.png" id="2_artwork"]
+[ext_resource type="Script" uid="uid://cli36jf6lba5q" path="res://scripts/combat_attributes.gd" id="3_attributes"]
+
+[sub_resource type="Resource" id="Resource_attributes"]
+script = ExtResource("3_attributes")
+armor = 37.0
+resistance = 13.0
+power = 5.0
+affinity = 1
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
+atlas = ExtResource("2_artwork")
+region = Rect2(426, 267, 255, 255)
+filter_clip = true
+
+[resource]
+script = ExtResource("1")
+id = "comp_011"
+companion_name = "Varek"
+role = 0
+description = "A demon warrior who holds the front line with a greatsword."
+max_hp = 152.0
+attack_damage = 3.6
+attack_interval = 1.8
+portrait = SubResource("AtlasTexture_portrait")
+artwork = ExtResource("2_artwork")
+attributes = SubResource("Resource_attributes")

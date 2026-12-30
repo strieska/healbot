@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="HealerClass" format=3 uid="uid://cuupauvldioep"]
+
+[ext_resource type="Script" uid="uid://byv5hy8vbnpsw" path="res://scripts/healer_class.gd" id="1_class"]
+[ext_resource type="Script" uid="uid://bbxuil6ff2y23" path="res://scripts/healer_spell.gd" id="2_spell"]
+[ext_resource type="Resource" uid="uid://ccmlsi7xfmhbo" path="res://spells/greater_heal.tres" id="3_greater"]
+[ext_resource type="Resource" uid="uid://bg143xcu3wlfj" path="res://spells/quick_heal.tres" id="4_quick"]
+[ext_resource type="Resource" uid="uid://yx65d7pl5fih" path="res://spells/group_heal.tres" id="5_group"]
+[ext_resource type="Script" uid="uid://bk07ckqlentfi" path="res://scripts/healer_talent.gd" id="6_talent"]
+
+[sub_resource type="Resource" id="Level1"]
+script = ExtResource("6_talent")
+id = "greater_heal"
+display_name = "Greater Heal"
+unlock_level = 1
+kind = 0
+spell = ExtResource("3_greater")
+
+[sub_resource type="Resource" id="Level2"]
+script = ExtResource("6_talent")
+id = "focused_healing"
+display_name = "Focused Healing"
+spell = ExtResource("3_greater")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level3"]
+script = ExtResource("6_talent")
+id = "steady_hands"
+display_name = "Steady Hands"
+unlock_level = 3
+spell = ExtResource("3_greater")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level4"]
+script = ExtResource("6_talent")
+id = "greater_mastery"
+display_name = "Greater Mastery"
+unlock_level = 4
+spell = ExtResource("3_greater")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level5"]
+script = ExtResource("6_talent")
+id = "quick_heal"
+display_name = "Quick Heal"
+unlock_level = 5
+kind = 0
+spell = ExtResource("4_quick")
+
+[sub_resource type="Resource" id="Level6"]
+script = ExtResource("6_talent")
+id = "swift_recovery"
+display_name = "Swift Recovery"
+unlock_level = 6
+spell = ExtResource("4_quick")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level7"]
+script = ExtResource("6_talent")
+id = "group_heal"
+display_name = "Group Heal"
+unlock_level = 7
+kind = 0
+spell = ExtResource("5_group")
+
+[sub_resource type="Resource" id="Level8"]
+script = ExtResource("6_talent")
+id = "shared_recovery"
+display_name = "Shared Recovery"
+unlock_level = 8
+spell = ExtResource("5_group")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level9"]
+script = ExtResource("6_talent")
+id = "greater_renewal"
+display_name = "Greater Renewal"
+unlock_level = 9
+spell = ExtResource("3_greater")
+healing_bonus_percent = 2.0
+
+[sub_resource type="Resource" id="Level10"]
+script = ExtResource("6_talent")
+id = "circle_of_care"
+display_name = "Circle of Care"
+unlock_level = 10
+spell = ExtResource("5_group")
+healing_bonus_percent = 2.0
+
+[resource]
+script = ExtResource("1_class")
+id = "default_healer"
+display_name = "Default Healer"
+talents = Array[ExtResource("6_talent")]([SubResource("Level1"), SubResource("Level2"), SubResource("Level3"), SubResource("Level4"), SubResource("Level5"), SubResource("Level6"), SubResource("Level7"), SubResource("Level8"), SubResource("Level9"), SubResource("Level10")])

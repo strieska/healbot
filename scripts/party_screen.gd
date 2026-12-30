@@ -4,6 +4,9 @@ extends Control
 signal closed
 
 const EQUIPMENT_SCREEN := preload("res://scripts/equipment_screen.gd")
+const PartyCard := preload("res://scripts/party_card.gd")
+const HOLD_SECONDS := 0.30
+const HOLD_SLOP := 12.0
 
 var roster: PartyRoster
 var selection: PartySelection
@@ -11,257 +14,276 @@ var characters: CharacterProgress
 var _root: VBoxContainer
 var _equipment: Control
 var _draft: Array[String]
-var _selected_slot := 0
-var _slots: Array[Button] = []
-var _entries: Array[Button] = []
-var _slot_portraits: Array[TextureRect] = []
-var _slot_details: Array[HBoxContainer] = []
+var _slots: Array[PartyCard] = []
+var _entries: Array[PartyCard] = []
+var _roster_scroll: ScrollContainer
+var _roster_scrolling := false
+var _equipment_scroll_position := 0
 var _discard: ConfirmationDialog
 var _save_error: AcceptDialog
 
+var _hold: Timer
+var _pressed_card: PartyCard
+var _pressed_with_touch := false
+var _press_position: Vector2
+var _pointer_position: Vector2
+var _drag_portrait: PartyCard.FramedPortrait
+var _drop_slot := -1
+
 func _ready() -> void:
- _draft = selection.confirmed_ids()
- _root = GameUI.screen(self)
- var root := _root
- _build_header(root)
- var content := HBoxContainer.new()
- content.add_theme_constant_override("separation", 20)
- content.size_flags_vertical = Control.SIZE_EXPAND_FILL
- root.add_child(content)
+	_draft = selection.confirmed_ids()
+	_root = GameUI.screen(self)
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root.add_child(content)
+	_build_lineup(content)
+	_build_roster(content)
 
- var slots := VBoxContainer.new()
- var slot_panel := GameUI.panel(Color("173d46"), Color("6eb49f"))
- slot_panel.custom_minimum_size.x = 250
- slot_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
- content.add_child(slot_panel)
- slot_panel.add_child(slots)
- slots.add_theme_constant_override("separation", 6)
- var slot_title := GameUI.heading("Party", 24)
- slot_title.mouse_filter = Control.MOUSE_FILTER_PASS
- slot_title.tooltip_text = "Select a companion slot, then choose a replacement from the roster."
- slots.add_child(slot_title)
- for i in range(PartyRoster.PARTY_SIZE):
-  var slot := _row(_select_slot.bind(i), 80)
-  slots.add_child(slot)
-  _slots.append(slot)
-  _slot_portraits.append(_add_portrait(slot))
-  _slot_details.append(_add_badge_row(slot))
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	_root.add_child(actions)
+	actions.add_child(GameUI.button("Confirm", _confirm, MenuButtonTrim.Icon.CONFIRM))
+	actions.add_child(GameUI.button("Back", _back, MenuButtonTrim.Icon.BACK))
+	_build_dialogs()
 
- var roster_column := VBoxContainer.new()
- roster_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- var roster_panel := GameUI.panel(Color("163944"), Color("477d81"))
- roster_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- roster_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
- content.add_child(roster_panel)
- roster_panel.add_child(roster_column)
- roster_column.add_child(GameUI.heading("Roster", 24))
- var scroll := ScrollContainer.new()
- scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
- scroll.follow_focus = true
- roster_column.add_child(scroll)
- var roster_list := VBoxContainer.new()
- roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- scroll.add_child(roster_list)
- for member in roster.members:
-  var line := HBoxContainer.new()
-  roster_list.add_child(line)
-  var entry := _row(_choose_companion.bind(member.id), 130)
-  line.add_child(entry)
-  var level_badge := GameUI.panel(Color("17343c"), Color("947951"), 8)
-  level_badge.custom_minimum_size.x = 90
-  level_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-  var level := GameUI.label("Level %d" % characters.level(member.id), 16)
-  level.add_theme_color_override("font_color", GameUI.GOLD)
-  level_badge.add_child(level)
-  line.add_child(level_badge)
-  var edit := GameUI.button("Equipment for " + member.companion_name, _show_equipment.bind(member.id), MenuButtonTrim.Icon.EQUIPMENT, true)
-  line.add_child(edit)
-  _entries.append(entry)
-  _add_portrait(entry).texture = member.portrait
-  _show_member_badges(_add_badge_row(entry), member)
+	_hold = Timer.new()
+	_hold.one_shot = true
+	_hold.wait_time = HOLD_SECONDS
+	_hold.timeout.connect(_pick_up_card)
+	add_child(_hold)
+	_drag_portrait = PartyCard.FramedPortrait.new(72)
+	_drag_portrait.modulate.a = 0.92
+	_drag_portrait.hide()
+	add_child(_drag_portrait)
+	get_window().focus_exited.connect(_clear_pointer)
+	_refresh()
 
- var actions := HBoxContainer.new()
- actions.alignment = BoxContainer.ALIGNMENT_CENTER
- actions.add_theme_constant_override("separation", 16)
- root.add_child(actions)
- actions.add_child(GameUI.button("Confirm", _confirm, MenuButtonTrim.Icon.CONFIRM))
- actions.add_child(GameUI.button("Back", _back, MenuButtonTrim.Icon.BACK))
+func _build_lineup(parent: HBoxContainer) -> void:
+	var panel := GameUI.panel(Color("17363e"), Color("987a51"), 12)
+	panel.custom_minimum_size.x = 316
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_stretch_ratio = 0.45
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	column.add_child(_section_title("Active Lineup"))
+	for i in range(PartyRoster.PARTY_SIZE):
+		var card := _make_card(true)
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_slots.append(card)
+		column.add_child(card)
 
- var dialog_theme := Theme.new()
- dialog_theme.set_constant("buttons_min_width", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.x))
- dialog_theme.set_constant("buttons_min_height", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.y))
- _discard = ConfirmationDialog.new()
- _discard.theme = dialog_theme
- _discard.dialog_text = "Discard your unconfirmed party changes?"
- _discard.ok_button_text = "Discard"
- _discard.confirmed.connect(func(): closed.emit())
- add_child(_discard)
- GameUI.decorate_menu_button(_discard.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
- GameUI.decorate_menu_button(_discard.get_cancel_button(), MenuButtonTrim.Icon.BACK)
- _save_error = AcceptDialog.new()
- _save_error.theme = dialog_theme
- _save_error.dialog_text = "Could not save your party. Please try again."
- add_child(_save_error)
- GameUI.decorate_menu_button(_save_error.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
- _refresh()
+func _build_roster(parent: HBoxContainer) -> void:
+	var panel := GameUI.panel(Color("15333d"), Color("477d81"), 12)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
 
-func _build_header(root: VBoxContainer) -> void:
- var header := HBoxContainer.new()
- header.add_theme_constant_override("separation", 12)
- root.add_child(header)
- var title := GameUI.heading("Manage Party")
- title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
- title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- header.add_child(title)
- header.add_child(GameUI.button("Healer Equipment", _show_equipment.bind(CharacterProgress.HEALER), MenuButtonTrim.Icon.PARTY))
- header.add_child(ElementBadge.affinity_badge(Combat.HEALER_ATTRIBUTES.affinity))
- header.add_child(ElementBadge.healing_badge())
+	column.add_child(_section_title("Roster"))
 
-func _row(action: Callable, height: int) -> Button:
- var row := Button.new()
- row.pressed.connect(action)
- for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-  row.add_theme_color_override(state, GameUI.CREAM)
- row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- row.custom_minimum_size.y = height
- row.alignment = HORIZONTAL_ALIGNMENT_LEFT
- row.clip_text = true
- row.add_theme_font_size_override("font_size", 16)
- return row
+	_roster_scroll = ScrollContainer.new()
+	_roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roster_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roster_scroll.scroll_deadzone = int(HOLD_SLOP)
+	_roster_scroll.follow_focus = true
+	_roster_scroll.scroll_started.connect(func(): _roster_scrolling = true)
+	_roster_scroll.scroll_ended.connect(func(): _roster_scrolling = false)
+	column.add_child(_roster_scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_roster_scroll.add_child(grid)
+	for member in roster.members:
+		var card := _make_card(false)
+		_entries.append(card)
+		grid.add_child(card)
 
-func _add_portrait(row: Button) -> TextureRect:
- var portrait := TextureRect.new()
- portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
- portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
- portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
- portrait.offset_left = 8
- portrait.offset_top = -27
- portrait.offset_right = 62
- portrait.offset_bottom = 27
- row.add_child(portrait)
- return portrait
+func _section_title(title: String) -> Label:
+	var heading := GameUI.heading(title, 24)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	heading.add_theme_color_override("font_color", GameUI.GOLD)
+	return heading
 
-func _add_badge_row(row: Button) -> HBoxContainer:
- var badges := HBoxContainer.new()
- badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
- badges.add_theme_constant_override("separation", 7)
- badges.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
- badges.offset_left = 74
- badges.offset_right = -9
- badges.offset_top = -31
- badges.offset_bottom = -7
- row.add_child(badges)
- return badges
+func _make_card(is_slot: bool) -> PartyCard:
+	var card := PartyCard.new(is_slot)
+	card.pressed.connect(func(): _show_equipment(card.member_id))
+	return card
 
-func _show_member_badges(row: HBoxContainer, member: Companion) -> void:
- var affinity := ElementBadge.affinity_badge(member.attributes.affinity)
- var attack := ElementBadge.attack_badge(member.attack_type, member.attributes.affinity)
- for badge in [affinity, attack]:
-  badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-  row.add_child(badge)
+func _build_dialogs() -> void:
+	var dialog_theme := Theme.new()
+	dialog_theme.set_constant("buttons_min_width", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.x))
+	dialog_theme.set_constant("buttons_min_height", "AcceptDialog", int(GameUI.MENU_BUTTON_SIZE.y))
+	_discard = ConfirmationDialog.new()
+	_discard.theme = dialog_theme
+	_discard.dialog_text = "Discard your unconfirmed party changes?"
+	_discard.ok_button_text = "Discard"
+	_discard.confirmed.connect(func(): closed.emit())
+	add_child(_discard)
+	GameUI.decorate_menu_button(_discard.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
+	GameUI.decorate_menu_button(_discard.get_cancel_button(), MenuButtonTrim.Icon.BACK)
+	_save_error = AcceptDialog.new()
+	_save_error.theme = dialog_theme
+	add_child(_save_error)
+	GameUI.decorate_menu_button(_save_error.get_ok_button(), MenuButtonTrim.Icon.CONFIRM)
 
-func _show_slot_details(row: HBoxContainer, member: Companion, hp: float, dps: float) -> void:
- for child in row.get_children():
-  row.remove_child(child)
-  child.queue_free()
- row.add_child(_stat_pictogram(ElementBadge.Mark.HEALING, Color("a6e76b"), String.num(hp, 0)))
- row.add_child(_stat_pictogram(ElementBadge.Mark.PHYSICAL_ATTACK, Color("f4d0a1"), String.num(dps, 1)))
- var affinity := ElementBadge.affinity_badge(member.attributes.affinity, false)
- affinity.mouse_filter = Control.MOUSE_FILTER_IGNORE
- row.add_child(affinity)
+func _input(event: InputEvent) -> void:
+	if not _root.visible or _discard.visible or _save_error.visible:
+		return
+	var from_touch := event.device == InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		# Godot 4.7 scrolls from the mouse events emulated by touch. Pass the
+		# press and release through so the scroller can start and end its gesture.
+		if _handle_pointer_button(event, from_touch) and not from_touch:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _pressed_card != null and _pressed_with_touch == from_touch:
+		_move_pointer(event.position)
+		if _drag_portrait.visible or not from_touch:
+			get_viewport().set_input_as_handled()
 
-func _stat_pictogram(mark: ElementBadge.Mark, ink: Color, value: String) -> HBoxContainer:
- var pair := HBoxContainer.new()
- pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
- pair.add_theme_constant_override("separation", 3)
- pair.add_child(ElementBadge.Symbol.new(Elements.Affinity.NEUTRAL, mark, ink))
- var label := GameUI.label(value, 14)
- label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
- label.mouse_filter = Control.MOUSE_FILTER_IGNORE
- pair.add_child(label)
- return pair
+func _handle_pointer_button(event: InputEventMouseButton, from_touch: bool) -> bool:
+	var point := event.position
+	if event.pressed:
+		if _pressed_card != null:
+			return false
+		var card := _card_at(point)
+		if card == null or (from_touch and _roster_scrolling and _entries.has(card)):
+			return false
+		_pressed_card = card
+		_pressed_with_touch = from_touch
+		_press_position = point
+		_pointer_position = point
+		_hold.start()
+		return true
 
-func _tint_row(row: Button, color: Color, accent: Color) -> void:
- GameUI.tint_button(row, color, accent)
- for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-  var style := row.get_theme_stylebox(state)
-  style.set_content_margin(SIDE_LEFT, 74)
-  style.set_content_margin(SIDE_BOTTOM, 31)
+	if _pressed_card == null or _pressed_with_touch != from_touch:
+		return false
+	var id := _pressed_card.member_id
+	var drop := _slot_at(point) if _drag_portrait.visible else -1
+	var tapped := not _hold.is_stopped() and _pressed_card == _card_at(point) and point.distance_to(_press_position) <= HOLD_SLOP
+	_clear_pointer()
+	if not event.is_canceled():
+		if drop >= 0:
+			_place_companion(id, drop)
+		elif tapped:
+			_show_equipment.call_deferred(id)
+	return true
 
-func _select_slot(index: int) -> void:
- _selected_slot = index
- _refresh()
+func _move_pointer(point: Vector2) -> void:
+	_pointer_position = point
+	if _drag_portrait.visible:
+		_move_drag_portrait()
+	elif point.distance_to(_press_position) > HOLD_SLOP:
+		_hold.stop()
+
+func _pick_up_card() -> void:
+	_pressed_card.modulate.a = 0.55
+	_drag_portrait.image.texture = roster.find_member(_pressed_card.member_id).portrait
+	_drag_portrait.show()
+	_move_drag_portrait()
+
+func _move_drag_portrait() -> void:
+	var point := get_global_transform().affine_inverse() * _pointer_position
+	var preview_position := point - Vector2(_drag_portrait.size.x * 0.5, _drag_portrait.size.y + 8.0)
+	_drag_portrait.position = preview_position.clamp(Vector2.ZERO, (size - _drag_portrait.size).max(Vector2.ZERO))
+	_highlight_slot(_slot_at(_pointer_position))
+
+func _highlight_slot(index: int) -> void:
+	if _drop_slot == index:
+		return
+	if _drop_slot >= 0:
+		_slots[_drop_slot].highlight_drop(false)
+	_drop_slot = index
+	if _drop_slot >= 0:
+		_slots[_drop_slot].highlight_drop(true)
+
+func _clear_pointer() -> void:
+	_hold.stop()
+	if _pressed_card != null:
+		_pressed_card.modulate.a = 1.0
+	_pressed_card = null
+	_drag_portrait.hide()
+	_highlight_slot(-1)
+
+func _slot_at(point: Vector2) -> int:
+	for i in range(_slots.size()):
+		if _slots[i].get_global_rect().has_point(point):
+			return i
+	return -1
+
+func _card_at(point: Vector2) -> PartyCard:
+	var index := _slot_at(point)
+	if index >= 0:
+		return _slots[index]
+	if _roster_scroll.get_global_rect().has_point(point):
+		for entry in _entries:
+			if entry.get_global_rect().has_point(point):
+				return entry
+	return null
+
+func _place_companion(id: String, slot: int) -> void:
+	var previous_slot := _draft.find(id)
+	if previous_slot == slot:
+		return
+	if previous_slot >= 0:
+		_draft[previous_slot] = _draft[slot]
+	_draft[slot] = id
+	_refresh()
 
 func _show_equipment(id: String) -> void:
- _root.hide()
- var screen := EQUIPMENT_SCREEN.new()
- screen.characters = characters
- screen.character_id = id
- screen.member = roster.find_member(id)
- screen.closed.connect(_close_equipment)
- screen.save_failed.connect(_show_equipment_save_error)
- _equipment = screen
- screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- add_child(screen)
+	if _equipment != null:
+		return
+	_clear_pointer()
+	_equipment_scroll_position = _roster_scroll.scroll_vertical
+	_root.hide()
+	var screen := EQUIPMENT_SCREEN.new()
+	screen.characters = characters
+	screen.character_id = id
+	screen.member = roster.find_member(id)
+	screen.closed.connect(_close_equipment)
+	screen.save_failed.connect(_show_equipment_save_error)
+	_equipment = screen
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(screen)
 
 func _close_equipment() -> void:
- remove_child(_equipment)
- _equipment.queue_free()
- _equipment = null
- _root.show()
- _refresh()
+	remove_child(_equipment)
+	_equipment.queue_free()
+	_equipment = null
+	_root.show()
+	_refresh()
+	_roster_scroll.set_deferred("scroll_vertical", _equipment_scroll_position)
 
 func _show_equipment_save_error() -> void:
- _save_error.dialog_text = "Could not save your equipment. Please try again."
- _save_error.popup_centered()
-
-func _choose_companion(id: String) -> void:
- var other := _draft.find(id)
- if other >= 0:
-  _draft[other] = _draft[_selected_slot]
- _draft[_selected_slot] = id
- _refresh()
+	_save_error.dialog_text = "Could not save your equipment. Please try again."
+	_save_error.popup_centered()
 
 func _refresh() -> void:
- for i in range(_slots.size()):
-  var member := roster.find_member(_draft[i])
-  var active := i == _selected_slot
-  var stats := characters.combat_stats(member.id, member.max_hp, member.damage_per_second, member.attributes)
-  var attributes: CombatAttributes = stats.attributes
-  var dps := attributes.boosted_output(stats.dps)
-  _slot_portraits[i].texture = member.portrait
-  _tint_row(_slots[i], Color("276c5b") if active else Color("254b53"), GameUI.GOLD if active else Color("508781"))
-  _slots[i].text = member.companion_name
-  _slots[i].tooltip_text = "%s · %s\n%d HP · %.1f DPS · %s affinity" % [
-   member.companion_name, member.role, stats.hp, dps, Elements.display_name(attributes.affinity),
-  ]
-  _slots[i].accessibility_name = "%s party slot %d: %s" % ["Selected" if active else "Choose", i + 1, _slots[i].tooltip_text]
-  _show_slot_details(_slot_details[i], member, stats.hp, dps)
- for i in range(_entries.size()):
-  var member := roster.members[i]
-  var in_party := _draft.has(member.id)
-  var accent := Color("78d0d5") if member.role == "Tank" else Color("eeb77b")
-  _tint_row(_entries[i], Color("285e56") if in_party else Color("244652"), accent.darkened(0.25))
-  _entries[i].text = "%s%s · %s\n%s\n%s" % ["✓ " if in_party else "", member.companion_name, member.role, _stats(member), member.description]
-  _entries[i].tooltip_text = GameUI.attributes_tooltip(member.attributes)
-
-func _stats(member: Companion) -> String:
- var stats := characters.combat_stats(member.id, member.max_hp, member.damage_per_second, member.attributes)
- var attributes: CombatAttributes = stats.attributes
- return "%d HP · %.2f DPS\n%s" % [
-  stats.hp, attributes.boosted_output(stats.dps), GameUI.attributes_summary(attributes),
- ]
+	for i in range(_slots.size()):
+		var card := _slots[i]
+		card.show_member(roster.find_member(_draft[i]), characters, true)
+		card.accessibility_name = "Lineup slot %d · %s" % [i + 1, card.accessibility_name]
+	for i in range(_entries.size()):
+		var member := roster.members[i]
+		_entries[i].show_member(member, characters, _draft.has(member.id))
 
 func _confirm() -> void:
- if selection.confirm(_draft):
-  closed.emit()
- else:
-  _save_error.dialog_text = "Could not save your party. Please try again."
-  _save_error.popup_centered()
+	_clear_pointer()
+	if selection.confirm(_draft):
+		closed.emit()
+	else:
+		_save_error.dialog_text = "Could not save your party. Please try again."
+		_save_error.popup_centered()
 
 func _back() -> void:
- if _draft == selection.confirmed_ids():
-  closed.emit()
- else:
-  _discard.popup_centered()
+	_clear_pointer()
+	if _draft == selection.confirmed_ids():
+		closed.emit()
+	else:
+		_discard.popup_centered()

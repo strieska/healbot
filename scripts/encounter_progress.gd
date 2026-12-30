@@ -17,7 +17,7 @@ func _init(total: int, path: String = "user://encounter_progress.cfg") -> void:
    _saved = _cleared
 
 func unlocked_count() -> int:
- return mini(_cleared + 1, _total)
+ return mini(_cleared + 1, mini(_total, EncounterCatalog.PLAYABLE_COUNT))
 
 func is_unlocked(index: int) -> bool:
  return index >= 0 and index < unlocked_count()
